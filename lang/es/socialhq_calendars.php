@@ -9,7 +9,7 @@ return [
     'description' => 'The AI planner learns from what you posted before, especially in the same month.',
     'import' => 'Import a calendar',
     'empty' => 'No old calendars yet. Import last year\'s content calendar so the AI plans from what you already posted.',
-    'empty_member' => 'No old calendars yet. Workspace admins can import your past content calendars here.',
+    'empty_member' => 'No old calendars yet. People who edit brand knowledge can import your past content calendars here.',
     'rows' => '{1} 1 row|[2,*] :count rows|[0,*] :count rows',
     'skipped' => [
         'count' => '{1} 1 skipped|[2,*] :count skipped|[0,*] :count skipped',

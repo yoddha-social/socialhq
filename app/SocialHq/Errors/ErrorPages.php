@@ -20,6 +20,14 @@ use Throwable;
  * so is a 500 while debug mode is on, so local stack traces still show. If the
  * page itself cannot be built (the database is down, no session), the plain
  * error response goes out instead.
+ *
+ * A refused action (a 403 to an Inertia form or button: anything but a page
+ * visit) keeps the person on their page instead (roles review S3): it goes
+ * back with the refusal as an error, which the page shows or, when no field
+ * takes it, a toast does (unshownRefusals.ts). The message is the one the
+ * check gave (what is missing, who can help), or a general one that names
+ * who changes roles; Laravel's default "This action is unauthorized." never
+ * shows.
  */
 final class ErrorPages
 {
@@ -48,6 +56,10 @@ final class ErrorPages
             return null;
         }
 
+        if ($status === Response::HTTP_FORBIDDEN && self::isRefusedAction($request)) {
+            return back(Response::HTTP_SEE_OTHER)->withErrors(['access' => self::refusalMessage($response->exception)]);
+        }
+
         try {
             $page = $response->render('socialhq/Error', ['status' => $status]);
 
@@ -61,6 +73,23 @@ final class ErrorPages
         } catch (Throwable) {
             return null;
         }
+    }
+
+    private static function isRefusedAction(Request $request): bool
+    {
+        return $request->header('X-Inertia') !== null
+            && ! $request->isMethod('GET')
+            && ! $request->isMethod('HEAD')
+            && $request->hasSession();
+    }
+
+    private static function refusalMessage(Throwable $exception): string
+    {
+        $message = trim($exception->getMessage());
+
+        return $message === '' || $message === 'This action is unauthorized.'
+            ? __('socialhq_roles.denied.action')
+            : $message;
     }
 
     private static function wantsData(Request $request): bool

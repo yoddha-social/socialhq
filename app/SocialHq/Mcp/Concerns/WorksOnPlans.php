@@ -10,11 +10,12 @@ use App\SocialHq\Plan\ItemReview;
 use App\SocialHq\Plan\ItemVersion;
 use App\SocialHq\Plan\Placeholders;
 use App\SocialHq\Plan\PlanAccess;
-use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Plan\PlanItem;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\PlanPage;
+use App\SocialHq\Plan\PlanWork;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -39,9 +40,14 @@ trait WorksOnPlans
             return $workspace;
         }
 
-        return PlanAccess::allows($request->user(), $workspace, $work)
-            ? $workspace
-            : Response::error(PlanAccess::refusal($work));
+        if (PlanAccess::allows($request->user(), $workspace, $work)) {
+            return $workspace;
+        }
+
+        // Someone outside the workspace hears what any tool says; a member, what their role lacks.
+        return Response::error($work === PlanWork::View || ! PlanAccess::canView($request->user(), $workspace)
+            ? (new AuthorizationException)->getMessage()
+            : PlanAccess::refusal($work));
     }
 
     /**

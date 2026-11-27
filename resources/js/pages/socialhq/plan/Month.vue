@@ -58,6 +58,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useWorkspaceEcho } from '@/composables/echo/useWorkspaceEcho';
 import { useAtLeastBreakpoint } from '@/composables/useBreakpoint';
+import { useWorkspaceAbilities } from '@/composables/useWorkspaceAbilities';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { channels as channelsSettings } from '@/routes/app/workspace';
 import {
@@ -91,6 +92,8 @@ const props = defineProps<{
     generateDefaults: PlanGenerateOptions;
     whatWorked?: WhatWorked;
 }>();
+
+const { canManageAccounts } = useWorkspaceAbilities();
 
 const VIEW_STORAGE_KEY = 'socialhq.plan.view';
 
@@ -530,13 +533,14 @@ const openBrandSettings = (): void => {
                 :icon="IconPlug"
                 :title="$t('socialhq_plan.empty.no_channels_title')"
                 :description="
-                    abilities.canManageBrand
+                    canManageAccounts
                         ? $t('socialhq_plan.empty.no_channels_body')
                         : $t('socialhq_plan.empty.no_channels_member')
                 "
                 data-testid="plan-empty-channels"
             >
-                <template v-if="abilities.canManageBrand" #action>
+                <!-- Roles review S3: connecting is "Manage channels", not brand editing. -->
+                <template v-if="canManageAccounts" #action>
                     <Button as-child>
                         <Link :href="channelsSettings.url()">
                             {{ $t('socialhq_plan.empty.connect') }}

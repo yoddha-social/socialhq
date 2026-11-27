@@ -89,7 +89,7 @@ return [
             'reference_size' => 'Each reference image can be up to :size MB.',
             'attach_failed' => 'The graphic could not be added. Try again.',
             'rate_limited' => 'You\'ve reached the hourly limit for AI graphics. Try again later.',
-            'not_available' => 'AI graphics aren\'t available to you in this workspace. Ask a workspace admin whether you can create posts, or the account owner to check Settings › AI.',
+            'not_available' => 'AI graphics aren\'t available to you in this workspace. Your role needs “Write posts” and “Use AI”: ask the account owner or someone who manages members, or the account owner to check Settings › AI.',
             'timed_out' => 'The graphic is taking longer than expected. When it\'s ready, it shows under Your recent graphics.',
         ],
     ],
@@ -98,7 +98,7 @@ return [
         'page_title' => 'Brand knowledge',
         'title' => 'Brand knowledge',
         'description' => 'What the AI knows about this brand when it plans your month and writes captions, scripts, briefs and ideas.',
-        'read_only' => 'Only workspace admins can change brand knowledge. You can view it and check what the AI reads.',
+        'read_only' => 'Only people whose role edits brand knowledge can change it. You can view it and check what the AI reads.',
         'tabs' => [
             'overview' => 'Overview',
             'knowledge' => 'Knowledge',
@@ -131,10 +131,10 @@ return [
                     'sources' => 'Add your website, documents or old calendars so the AI writes from what you already have.',
                 ],
                 'next_member' => [
-                    'profile' => 'A workspace admin can fill in the brand profile, so the AI knows who it writes for.',
-                    'strategy' => 'A workspace admin can set the content pillars and posts per week, so the AI can plan your month.',
-                    'knowledge' => 'A workspace admin can add products and facts, so the AI can be specific.',
-                    'sources' => 'A workspace admin can add the website, documents or old calendars, so the AI writes from what you already have.',
+                    'profile' => 'Someone who edits brand knowledge can fill in the brand profile, so the AI knows who it writes for.',
+                    'strategy' => 'Someone who edits brand knowledge can set the content pillars and posts per week, so the AI can plan your month.',
+                    'knowledge' => 'Someone who edits brand knowledge can add products and facts, so the AI can be specific.',
+                    'sources' => 'Someone who edits brand knowledge can add the website, documents or old calendars, so the AI writes from what you already have.',
                 ],
             ],
             'issues' => [
@@ -234,7 +234,7 @@ return [
         'start' => [
             'title' => "The AI doesn't know this brand yet",
             'description' => 'To get plans and posts in your brand\'s voice and with the right facts, fill in your brand profile.',
-            'description_member' => 'To get plans and posts in your brand\'s voice and with the right facts, a workspace admin needs to fill in the brand profile.',
+            'description_member' => 'To get plans and posts in your brand\'s voice and with the right facts, someone who edits brand knowledge needs to fill in the brand profile.',
             'action' => 'Fill in brand profile',
         ],
         'usage' => [
@@ -276,7 +276,7 @@ return [
             'attention' => 'Needs attention',
             'no_match' => 'No knowledge matches. Try another word or type.',
             'empty' => 'No knowledge yet. Add your products, projects and key facts so the AI gets them right.',
-            'empty_member' => 'No knowledge yet. Workspace admins add products, projects and key facts here for the AI.',
+            'empty_member' => 'No knowledge yet. People who edit brand knowledge add products, projects and key facts here for the AI.',
             'edit' => 'Edit',
             'delete' => 'Delete',
             'edit_label' => 'Edit ":title"',
@@ -356,7 +356,7 @@ return [
             'format' => 'One keyword per line, or a “keyword” column; an optional “group” column says main or library. Excel: save as CSV first.',
             'sample' => 'Sample file',
             'member_title' => 'This brand has no SEO keywords yet',
-            'member_body' => 'A workspace admin can add them here.',
+            'member_body' => 'Someone who edits brand knowledge can add them here.',
         ],
         'verdicts' => [
             'good' => 'Good fit',
@@ -426,14 +426,14 @@ return [
             ],
             // The same fixes for someone who can't change the keywords: they say who can.
             'member_fixes' => [
-                'conflict' => 'The AI uses it as written. If that’s not what you want, a workspace admin can remove or reword it.',
-                'weak_none' => 'The AI uses it only as a search phrase. If it’s true, a workspace admin can add an entry about it.',
-                'weak_some' => 'The AI uses it only as a search phrase. If it’s true, a workspace admin can add an entry about :missing.',
-                'weak_apart' => 'The AI uses it only as a search phrase. A workspace admin can add an entry that says it in one place.',
-                'one_word' => 'A workspace admin can add what makes you different, like a place or a product.',
-                'one_word_example' => 'A workspace admin can pair it with what makes you different, like “:example”.',
-                'place' => 'If you post for people there, a workspace admin can add it under Where your audience is.',
-                'twin' => 'One of the two is enough; a workspace admin can remove the other.',
+                'conflict' => 'The AI uses it as written. If that’s not what you want, someone who edits brand knowledge can remove or reword it.',
+                'weak_none' => 'The AI uses it only as a search phrase. If it’s true, someone who edits brand knowledge can add an entry about it.',
+                'weak_some' => 'The AI uses it only as a search phrase. If it’s true, someone who edits brand knowledge can add an entry about :missing.',
+                'weak_apart' => 'The AI uses it only as a search phrase. Someone who edits brand knowledge can add an entry that says it in one place.',
+                'one_word' => 'Someone who edits brand knowledge can add what makes you different, like a place or a product.',
+                'one_word_example' => 'Someone who edits brand knowledge can pair it with what makes you different, like “:example”.',
+                'place' => 'If you post for people there, someone who edits brand knowledge can add it under Where your audience is.',
+                'twin' => 'One of the two is enough; someone who edits brand knowledge can remove the other.',
             ],
         ],
         'groups' => [
@@ -567,7 +567,7 @@ return [
         ],
         'note' => [
             'admin' => 'You haven’t added SEO keywords for this brand yet. To help captions show up in search, add the words people search for.',
-            'member' => 'This brand has no SEO keywords yet. To help captions show up in search, a workspace admin needs to add them in Brand knowledge.',
+            'member' => 'This brand has no SEO keywords yet. To help captions show up in search, someone who edits brand knowledge needs to add them in Brand knowledge.',
             'action' => 'Add SEO keywords',
             'hide' => 'Hide for 7 days',
             'hidden' => 'Hidden for 7 days for this brand, in this browser. It comes back after that until keywords are added.',
@@ -695,7 +695,7 @@ return [
             'clear' => 'Don’t repeat',
             'needs_time' => 'To repeat this post, choose “Set date and time” first.',
             'errors' => [
-                'approval' => 'Only workspace admins can repeat posts.',
+                'approval' => 'Only people who publish without approval can repeat posts.',
             ],
         ],
     ],
@@ -896,7 +896,7 @@ return [
     ],
 
     'approvals' => [
-        'members_note' => 'Needs approval. In Social HQ every member who is not an admin sends posts for approval.',
+        'members_note' => 'Needs approval. In Social HQ a member’s role decides whether their posts wait for approval.',
         'reject' => [
             'title' => 'Reject this post?',
             'description' => 'It goes back to drafts, and the person who asked for approval gets an email.',
@@ -945,7 +945,7 @@ return [
     ],
     'agents' => [
         'repurposes_read_only' => 'An API key or MCP connection can read repurposes but can\'t create or change them, because their posts publish without review. A person who publishes directly does this in the Social HQ app.',
-        'admin_settings' => 'An API key or MCP connection can\'t manage API keys or webhooks. A workspace admin does this in Social HQ\'s settings.',
+        'admin_settings' => 'An API key or MCP connection can\'t manage API keys or webhooks. Someone who manages API keys or webhooks does this in Social HQ\'s settings.',
         'idempotency_key_reused' => 'This idempotency_key was already used for a call with different arguments, so nothing was created. Send a new key for a new post.',
         'copy_under_review' => 'This item\'s copy is in review or approved, so a new version would undo that review. A person reopens it in the Social HQ app first.',
         'idempotency_key_deleted' => 'The posts this idempotency_key created were deleted since, so nothing was created. Send a new key to create them again.',
@@ -963,7 +963,7 @@ return [
         'code' => 'Error :status',
         '403' => [
             'title' => "You don't have access to this page",
-            'description' => 'If you need it, ask a workspace admin.',
+            'description' => 'If you need it, ask the account owner or someone who manages members to change your role.',
         ],
         '404' => [
             'title' => "We couldn't find this page",
@@ -971,7 +971,7 @@ return [
         ],
         '500' => [
             'title' => 'Something went wrong on our side',
-            'description' => 'Try again in a moment. If it keeps happening, tell your workspace admin.',
+            'description' => 'Try again in a moment. If it keeps happening, tell the account owner.',
         ],
         '503' => [
             'title' => 'Social HQ is down for maintenance',
@@ -979,13 +979,13 @@ return [
         ],
     ],
     'signup' => [
-        'not_allowed' => "This email can't sign up here. Ask a workspace admin to invite you.",
+        'not_allowed' => "This email can't sign up here. Ask someone who manages members to invite you.",
         'pending' => [
             'page_title' => 'Waiting for access',
-            'title' => 'Waiting for an admin',
-            'description' => "You're signed up as :email. An admin needs to add you to a workspace before you can start.",
-            'verify_first' => "First confirm your email: we sent you a link. Admins hear about your request once it's confirmed.",
-            'notified' => "Your admins have your request. We'll email you as soon as they let you in.",
+            'title' => 'Waiting to be let in',
+            'description' => "You're signed up as :email. Someone who manages members needs to add you to a workspace before you can start.",
+            'verify_first' => "First confirm your email: we sent you a link. The team hears about your request once it's confirmed.",
+            'notified' => "Your team has your request. We'll email you as soon as they let you in.",
             'resend' => 'Resend confirmation email',
             'link_sent' => 'A new confirmation link is on its way.',
             'log_out' => 'Log out',

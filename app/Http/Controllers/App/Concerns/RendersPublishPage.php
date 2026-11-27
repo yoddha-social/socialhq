@@ -38,10 +38,11 @@ trait RendersPublishPage
             $composerPost = $workspace->posts()
                 ->with(['socialAccount', 'labels'])
                 ->findOrFail($editPostId);
-            $this->authorize('update', $composerPost);
+            $this->authorize('view', $composerPost);
             $composerPost->unsetRelation('user')->unsetRelation('approvalRequestedBy');
 
-            if (PostStatusRules::blocksEditing($composerPost) || ! $this->canOpenComposer($composerPost)) {
+            // Social HQ (roles review B1): without the right to change it, the post opens read-only.
+            if (PostStatusRules::blocksEditing($composerPost) || ! $this->canOpenComposer($composerPost) || ! $request->user()->can('update', $composerPost)) {
                 return redirect()->route('app.posts.index', ['post' => $composerPost->id]);
             }
         }

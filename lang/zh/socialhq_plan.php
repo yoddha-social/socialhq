@@ -39,7 +39,7 @@ return [
     ],
     'review' => [
         'approved_by' => 'Approved by :name',
-        'waiting' => 'Waiting for a workspace admin to approve',
+        'waiting' => 'Waiting for someone who approves plan work',
         'approve_blocked' => 'To approve the plan, accept or drop every AI suggestion.',
         'approve_generating' => 'To approve the plan, wait for the AI draft to finish and review its suggestions.',
         'sent' => 'Plan sent for review.',
@@ -51,7 +51,7 @@ return [
     'empty' => [
         'no_channels_title' => 'You haven\'t connected a channel yet',
         'no_channels_body' => 'To plan posts, connect the channels this brand posts to.',
-        'no_channels_member' => 'To plan posts, a workspace admin needs to connect the channels this brand posts to.',
+        'no_channels_member' => 'To plan posts, someone who manages channels needs to connect the channels this brand posts to.',
         'connect' => 'Connect a channel',
         'no_plan_title' => 'Nothing planned for :month yet',
         'no_plan_body' => 'Generate with AI drafts it from your events, brand and past posts. Or plan it yourself with Add item.',
@@ -260,7 +260,7 @@ return [
         'suggestion_past' => 'This suggestion\'s day has passed. To keep it, move it to a coming day; otherwise drop it.',
         'generating' => 'The AI is still drafting this month. To approve the plan, wait for it to finish and review its suggestions.',
         'item_changed' => 'This item changed since you opened it. Reload the page and try again.',
-        'delete_approved' => 'This item has approved work, so only a workspace admin can delete it. To take it out of the plan, drop it instead.',
+        'delete_approved' => 'This item has approved work, so only someone who approves plan work can delete it. To take it out of the plan, drop it instead.',
         'request_failed' => 'Couldn\'t save that change. Try again.',
         'posts_choice' => 'This item\'s post is still set to go out. Choose whether it goes back to drafts or stays scheduled, then try again.',
     ],

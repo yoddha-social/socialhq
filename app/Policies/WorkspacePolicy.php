@@ -111,6 +111,15 @@ class WorkspacePolicy
         return $this->allows($user, $workspace, Permission::PostsCreate);
     }
 
+    /**
+     * Social HQ: the role's "Comment" (notes on posts, comments on plan items);
+     * reading them comes with membership.
+     */
+    public function comment(User $user, Workspace $workspace): bool
+    {
+        return $this->allows($user, $workspace, Permission::Comment);
+    }
+
     public function publishDirectly(User $user, Workspace $workspace): bool
     {
         return $this->canAccess($user, $workspace) && $user->canPublishDirectlyIn($workspace);

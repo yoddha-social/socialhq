@@ -1004,7 +1004,7 @@ return [
             'queue_setup' => [
                 'title' => 'You haven\'t set up this channel\'s queue yet',
                 'body' => 'To add posts to the queue, set this channel\'s posting times. Each queued post goes out at the next open time.',
-                'body_member' => 'To add posts to the queue, a workspace admin needs to set this channel\'s posting times.',
+                'body_member' => 'To add posts to the queue, someone who manages channels needs to set this channel\'s posting times.',
                 'not_now' => 'Not now',
                 'action' => 'Set posting times',
             ],

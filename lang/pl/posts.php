@@ -1004,7 +1004,7 @@ return [
             'queue_setup' => [
                 'title' => 'Kolejka tego kanału nie jest jeszcze skonfigurowana',
                 'body' => 'Aby dodawać posty do kolejki, ustaw godziny publikacji kanału. Każdy post z kolejki wychodzi w najbliższym wolnym terminie.',
-                'body_member' => 'Aby dodawać posty do kolejki, admin workspace\'u musi ustawić godziny publikacji tego kanału.',
+                'body_member' => 'Aby dodawać posty do kolejki, osoba zarządzająca kanałami musi ustawić godziny publikacji tego kanału.',
                 'not_now' => 'Nie teraz',
                 'action' => 'Ustaw godziny',
             ],

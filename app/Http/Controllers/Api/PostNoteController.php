@@ -21,7 +21,7 @@ class PostNoteController extends Controller
 {
     public function index(Post $post): AnonymousResourceCollection
     {
-        $this->authorizeNotes($post);
+        $this->authorizeNotes($post, write: false);
 
         return PostNoteResource::collection(ListPostNotes::execute($post));
     }
@@ -52,9 +52,17 @@ class PostNoteController extends Controller
         return response()->json(null, Response::HTTP_NO_CONTENT);
     }
 
-    private function authorizeNotes(Post $post): void
+    /**
+     * Social HQ (roles review B2): every member who sees the post reads its
+     * notes; writing, changing and deleting one is the role's "Comment".
+     */
+    private function authorizeNotes(Post $post, bool $write = true): void
     {
         $this->authorize('view', $post);
-        $this->authorize('createPost', $post->workspace);
+        $this->authorize('view', $post->workspace);
+
+        if ($write) {
+            $this->authorize('comment', $post->workspace);
+        }
     }
 }

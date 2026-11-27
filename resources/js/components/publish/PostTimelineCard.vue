@@ -4,14 +4,14 @@ import {
     IconArrowsMaximize,
     IconCircleDashedPlus,
     IconCirclePlay,
+    IconClockPause,
     IconEdit,
     IconExternalLink,
-    IconMessageCircle,
-    IconMessageCircleFilled,
     IconGripVertical,
-    IconClockPause,
     IconHourglass,
     IconLoader2,
+    IconMessageCircle,
+    IconMessageCircleFilled,
     IconPencil,
     IconPlayerPlayFilled,
     IconRepeat,
@@ -54,8 +54,8 @@ import {
     getPlatformLabel,
 } from '@/composables/usePlatformLogo';
 import {
-    deletePostCardKey,
     copyPostCardLink,
+    deletePostCardKey,
     duplicatePostCard,
     editPostCardUrlKey,
     schedulePostCard,
@@ -72,8 +72,8 @@ import { videoFrameUrl } from '@/lib/videoFrame';
 import { Platform } from '@/types/platform';
 import {
     PostOrigin,
-    PublishStatus,
     PostStatus,
+    PublishStatus,
     ScheduleMode,
 } from '@/types/post';
 import type {
@@ -111,8 +111,7 @@ const emit = defineEmits<{
 const MAX_THUMBNAILS = 4;
 
 const page = usePage();
-const { canApprove, canCreatePost } =
-    useWorkspaceAbilities();
+const { canApprove, canCreatePost } = useWorkspaceAbilities();
 const deletePost = inject(deletePostCardKey, () => {});
 const editUrl = inject(editPostCardUrlKey, (post: PostCard) =>
     editPostRoute.url(post.id),
@@ -253,13 +252,16 @@ const CONTENT_TYPE_ICONS: Record<string, Component> = {
     facebook_reel: IconCirclePlay,
 };
 
-const contentTypeIcon = computed(() =>
-    CONTENT_TYPE_ICONS[props.post.content_type ?? ''] ?? null,
+const contentTypeIcon = computed(
+    () => CONTENT_TYPE_ICONS[props.post.content_type ?? ''] ?? null,
 );
 
 const contentTypeKey = computed(() =>
     platform.value
-        ? getContentTypeBadgeKey(platform.value, props.post.content_type ?? null)
+        ? getContentTypeBadgeKey(
+              platform.value,
+              props.post.content_type ?? null,
+          )
         : null,
 );
 
@@ -317,8 +319,10 @@ const edit = (post: PostCard = props.post): void => {
     router.visit(editUrl(post));
 };
 
+// Social HQ (roles review B1): someone whose role can't write posts opens
+// the post read-only, in its details window, never the composer.
 const open = (): void => {
-    if (isEditable.value) {
+    if (isEditable.value && canCreatePost.value) {
         edit();
 
         return;
@@ -557,7 +561,11 @@ defineExpose({ openDetails });
                                     getPlatformLabel(platform)
                                 "
                                 ring="card"
-                                @dragstart="draggable ? $event.preventDefault() : undefined"
+                                @dragstart="
+                                    draggable
+                                        ? $event.preventDefault()
+                                        : undefined
+                                "
                             />
                             <div class="min-w-0">
                                 <p
@@ -685,10 +693,14 @@ defineExpose({ openDetails });
                 >
                     <p
                         class="min-w-0 truncate text-sm text-foreground"
-                        :class="{ 'max-sm:hidden': post.origin === PostOrigin.Network }"
+                        :class="{
+                            'max-sm:hidden': post.origin === PostOrigin.Network,
+                        }"
                     >
                         <TooltipProvider
-                            v-if="post.origin === PostOrigin.Network && platform"
+                            v-if="
+                                post.origin === PostOrigin.Network && platform
+                            "
                             :delay-duration="200"
                         >
                             <Tooltip>
@@ -702,16 +714,24 @@ defineExpose({ openDetails });
                                             :platform="platform"
                                             :data-testid="`post-published-via-icon-${post.id}`"
                                         />
-                                        <template v-if="platform !== Platform.X">
+                                        <template
+                                            v-if="platform !== Platform.X"
+                                        >
                                             {{ getPlatformLabel(platform) }}
                                         </template>
                                     </span>
                                 </TooltipTrigger>
-                                <TooltipContent :data-testid="`post-published-via-tooltip-${post.id}`">
+                                <TooltipContent
+                                    :data-testid="`post-published-via-tooltip-${post.id}`"
+                                >
                                     {{
-                                        $t('posts.publish.published_directly_from', {
-                                            network: getPlatformLabel(platform),
-                                        })
+                                        $t(
+                                            'posts.publish.published_directly_from',
+                                            {
+                                                network:
+                                                    getPlatformLabel(platform),
+                                            },
+                                        )
                                     }}
                                 </TooltipContent>
                             </Tooltip>
@@ -720,11 +740,12 @@ defineExpose({ openDetails });
                             v-else-if="post.user?.name"
                             :data-testid="`post-created-by-${post.id}`"
                             >{{
-                            $t('posts.publish.created_by', {
-                                name: post.user.name,
-                                when: date.diffForHumans(post.created_at),
-                            })
-                        }}</span>
+                                $t('posts.publish.created_by', {
+                                    name: post.user.name,
+                                    when: date.diffForHumans(post.created_at),
+                                })
+                            }}</span
+                        >
                         <!-- Social HQ: the plan item the post was made from (PATCHES.md row 263). -->
                         <template v-if="post.plan_item">
                             ·
@@ -767,7 +788,11 @@ defineExpose({ openDetails });
                                             v-if="noteCount > 0"
                                             class="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-selected px-1 text-[10px] leading-none font-medium text-primary-text tabular-nums"
                                             :data-testid="`post-notes-count-${post.id}`"
-                                            >{{ noteCount > 99 ? '99+' : noteCount }}</span
+                                            >{{
+                                                noteCount > 99
+                                                    ? '99+'
+                                                    : noteCount
+                                            }}</span
                                         >
                                     </Button>
                                 </CollapsibleTrigger>
@@ -783,7 +808,10 @@ defineExpose({ openDetails });
                             </TooltipContent>
                         </Tooltip>
                         <template v-if="isPending && canApprove">
-                            <ApprovePostButton :post="post" :test-key="post.id" />
+                            <ApprovePostButton
+                                :post="post"
+                                :test-key="post.id"
+                            />
                             <RejectPostButton
                                 :post-id="post.id"
                                 :test-key="post.id"
@@ -821,11 +849,12 @@ defineExpose({ openDetails });
                                 :data-testid="`post-view-tooltip-${post.id}`"
                             >
                                 {{
-                                    $t('posts.publish.actions.open_on_network', {
-                                        network: getPlatformLabel(
-                                            platform,
-                                        ),
-                                    })
+                                    $t(
+                                        'posts.publish.actions.open_on_network',
+                                        {
+                                            network: getPlatformLabel(platform),
+                                        },
+                                    )
                                 }}
                             </TooltipContent>
                         </Tooltip>
@@ -834,7 +863,9 @@ defineExpose({ openDetails });
                                 <Button
                                     variant="outline"
                                     size="icon"
-                                    :aria-label="$t('posts.publish.actions.edit')"
+                                    :aria-label="
+                                        $t('posts.publish.actions.edit')
+                                    "
                                     :data-testid="`post-edit-${post.id}`"
                                     @click="edit()"
                                 >
@@ -855,7 +886,6 @@ defineExpose({ openDetails });
                             @select="onMenuSelect"
                         />
                         <PostDetailsDialog
-                            v-if="canCreatePost"
                             v-model:open="detailsOpen"
                             :post="post"
                             :test-key="post.id"
@@ -867,7 +897,9 @@ defineExpose({ openDetails });
                             v-if="canCreatePost"
                             v-model:open="recurrenceOpen"
                             :post="
-                                recurrencePost.id === post.id ? post : recurrencePost
+                                recurrencePost.id === post.id
+                                    ? post
+                                    : recurrencePost
                             "
                             :test-key="post.id"
                             :timezone="recurrenceTimezone"
@@ -890,6 +922,5 @@ defineExpose({ openDetails });
                 </CollapsibleContent>
             </article>
         </Collapsible>
-
     </div>
 </template>

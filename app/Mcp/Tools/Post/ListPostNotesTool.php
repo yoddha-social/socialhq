@@ -41,7 +41,7 @@ class ListPostNotesTool extends Tool
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        $post = $this->notesPost($request, $workspace, data_get($validated, 'post_id'));
+        $post = $this->notesPost($request, $workspace, data_get($validated, 'post_id'), write: false);
 
         if (! $post instanceof Post) {
             return $post;

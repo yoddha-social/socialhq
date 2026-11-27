@@ -105,6 +105,13 @@ const read = (): void => {
         >
             {{ $t('socialhq_knowledge.website.ai_off') }}
         </p>
+        <p
+            v-else-if="website.canUseAi === false"
+            class="text-sm text-muted-foreground"
+            data-testid="socialhq-website-no-ai-role"
+        >
+            {{ $t('socialhq_knowledge.website.no_ai_role') }}
+        </p>
         <form v-else class="flex flex-col gap-2" @submit.prevent="read">
             <Label for="socialhq-website-url">
                 {{ $t('socialhq_knowledge.website.url') }}

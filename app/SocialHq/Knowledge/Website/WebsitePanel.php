@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\SocialHq\Knowledge\Website;
 
+use App\Models\User;
 use App\Models\Workspace;
+use App\SocialHq\Access\AiAccess;
 use App\SocialHq\Ai\AiRouter;
 use App\SocialHq\Ai\AiTask;
 
@@ -17,12 +19,14 @@ final class WebsitePanel
     /**
      * @return array<string, mixed>
      */
-    public static function prop(Workspace $workspace): array
+    public static function prop(Workspace $workspace, ?User $user = null): array
     {
         $crawl = WebsiteCrawl::latestFor($workspace);
 
         return [
             'aiAvailable' => AiRouter::isAvailable(AiTask::Structured),
+            // Roles review S3: reading the website also needs the person's "Use AI".
+            'canUseAi' => $user === null || AiAccess::allows($user, $workspace),
             'maxPages' => (int) config('socialhq.knowledge.website.max_pages', 25),
             'crawl' => $crawl === null ? null : [
                 'id' => $crawl->id,

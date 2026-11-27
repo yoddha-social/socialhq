@@ -1004,7 +1004,7 @@ return [
             'queue_setup' => [
                 'title' => 'Je hebt de wachtrij van dit kanaal nog niet ingesteld',
                 'body' => 'Stel de posttijden van het kanaal in om posts aan de wachtrij toe te voegen. Elke post in de wachtrij gaat uit op het volgende vrije tijdstip.',
-                'body_member' => 'Om posts aan de wachtrij toe te voegen, moet een workspace-admin de posttijden van dit kanaal instellen.',
+                'body_member' => 'Om posts aan de wachtrij toe te voegen, moet iemand die kanalen beheert de posttijden van dit kanaal instellen.',
                 'not_now' => 'Niet nu',
                 'action' => 'Tijden instellen',
             ],

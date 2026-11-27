@@ -7,7 +7,7 @@ declare(strict_types=1);
 return [
     'title' => 'Events',
     'description' => 'Festivals, holidays and other days your brands can post about. The AI plans only around dates someone on your team has confirmed.',
-    'read_only' => 'Workspace admins add, change and confirm dates. If a date looks wrong, flag it and say what\'s right.',
+    'read_only' => 'People who approve plan work add, change and confirm dates. If a date looks wrong, flag it and say what\'s right.',
     'shared_read_only' => 'You can add and change this brand\'s own dates. Only the account owner can change dates shared by every brand.',
 
     'view' => [
@@ -125,7 +125,7 @@ return [
         'cancel' => 'Cancel',
         'saved' => 'Countries saved.',
         'audience_hint' => 'Your audience is in :countries, but this brand doesn\'t follow their dates yet. To plan around their holidays, add them.',
-        'audience_hint_member' => 'Your audience is in :countries, but this brand doesn\'t follow their dates yet. To plan around their holidays, a workspace admin needs to add them.',
+        'audience_hint_member' => 'Your audience is in :countries, but this brand doesn\'t follow their dates yet. To plan around their holidays, someone who approves plan work needs to add them.',
         'audience_add' => 'Add their holidays',
         'audience_follow' => 'Follow their dates',
     ],
@@ -166,7 +166,7 @@ return [
     'empty' => [
         'title' => 'You haven\'t added any dates yet',
         'description' => 'To plan around festivals and holidays, use Import official dates. You confirm each date before the AI uses it.',
-        'description_member' => 'To plan around festivals and holidays, a workspace admin needs to add the dates.',
+        'description_member' => 'To plan around festivals and holidays, someone who approves plan work needs to add the dates.',
         'description_brand' => 'To plan around festivals and holidays, the account owner imports the official dates. You can add this brand\'s own dates with Add a date.',
         'none' => 'No dates in this period',
         'none_hint' => 'Try another month, or the next 90 days.',

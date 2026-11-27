@@ -65,7 +65,7 @@ return [
             'send_for_review' => 'Send for review',
             'approve' => 'Approve copy',
             'request_changes' => 'Request changes',
-            'in_review_member' => 'Waiting for review. A workspace admin approves the copy or requests changes.',
+            'in_review_member' => 'Waiting for review. Someone who approves plan work approves the copy or requests changes.',
             'save_first' => 'To send the copy for review, save your changes first.',
             'errors' => [
                 'cannot_submit' => 'This copy can\'t be sent for review now. Save a version first, or wait for the current review to finish.',
@@ -167,7 +167,7 @@ return [
         'send_for_review' => 'Send for review',
         'approve' => 'Approve creative',
         'request_changes' => 'Request changes',
-        'in_review_member' => 'Waiting for review. A workspace admin approves the creative or requests changes.',
+        'in_review_member' => 'Waiting for review. Someone who approves plan work approves the creative or requests changes.',
         'open_file' => 'Open :name',
         'download' => 'Download',
         'uploaded_by' => ':name, :time',

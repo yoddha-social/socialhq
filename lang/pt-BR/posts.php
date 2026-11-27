@@ -1004,7 +1004,7 @@ return [
             'queue_setup' => [
                 'title' => 'Você ainda não configurou a fila deste canal',
                 'body' => 'Para adicionar posts à fila, defina os horários de postagem do canal. Cada post da fila sai no próximo horário livre.',
-                'body_member' => 'Para adicionar posts à fila, um admin do workspace precisa definir os horários de postagem deste canal.',
+                'body_member' => 'Para adicionar posts à fila, alguém que gerencia os canais precisa definir os horários de postagem deste canal.',
                 'not_now' => 'Agora não',
                 'action' => 'Definir horários',
             ],

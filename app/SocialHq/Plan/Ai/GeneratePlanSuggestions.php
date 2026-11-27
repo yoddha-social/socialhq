@@ -86,7 +86,7 @@ class GeneratePlanSuggestions implements ShouldQueue
 
         $user = User::query()->find($plan->generation_requested_by);
 
-        if ($user === null || $plan->workspace === null || ! PlanAccess::canWork($user, $plan->workspace)) {
+        if ($user === null || $plan->workspace === null || ! PlanAccess::canManage($user, $plan->workspace)) {
             $this->markFailed('no_access');
 
             return;

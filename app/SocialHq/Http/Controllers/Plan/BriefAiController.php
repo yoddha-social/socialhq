@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\SocialHq\Ai\AiResponses;
 use App\SocialHq\Ai\AiTask;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Production\Ai\DraftBrief;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class BriefAiController extends Controller
 {
     public function __invoke(Request $request, int $item): JsonResponse
     {
-        $planItem = PlanAccess::item($request, $item);
+        $planItem = PlanAccess::item($request, $item, PlanWork::Creative);
         $brief = $planItem->brief ?? abort(Response::HTTP_NOT_FOUND);
 
         if (($refusal = AiResponses::refusal(AiTask::Write, $request->user(), $planItem->workspace)) !== null) {

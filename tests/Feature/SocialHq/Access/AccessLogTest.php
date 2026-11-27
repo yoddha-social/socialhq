@@ -38,11 +38,11 @@ function accessLogLatest(AccessEventAction $action): AccessEvent
 
 test('creating, changing and deleting a role is logged with who did it', function () {
     $this->actingAs($this->owner)
-        ->post(route('socialhq.roles.store'), ['name' => 'Intern', 'permissions' => [Permission::PlanEdit]]);
+        ->post(route('socialhq.roles.store'), ['name' => 'Intern', 'permissions' => [Permission::PlanCopy]]);
     $role = Role::query()->where('name', 'Intern')->sole();
 
     $this->actingAs($this->owner)
-        ->put(route('socialhq.roles.update', $role), ['name' => 'Trainee', 'permissions' => [Permission::PlanEdit, Permission::AiUse]]);
+        ->put(route('socialhq.roles.update', $role), ['name' => 'Trainee', 'permissions' => [Permission::PlanCopy, Permission::AiUse]]);
     $this->actingAs($this->owner)
         ->delete(route('socialhq.roles.destroy', $role));
 
@@ -53,12 +53,12 @@ test('creating, changing and deleting a role is logged with who did it', functio
     expect($created->actor_id)->toBe($this->owner->id)
         ->and($created->account_id)->toBe($this->workspace->account_id)
         ->and($created->workspace_id)->toBeNull()
-        ->and($created->data)->toBe(['role' => 'Intern', 'permissions' => [Permission::PlanEdit]])
+        ->and($created->data)->toBe(['role' => 'Intern', 'permissions' => [Permission::PlanCopy]])
         ->and($updated->data)->toBe([
             'role' => 'Trainee',
             'name_before' => 'Intern',
-            'permissions_before' => [Permission::PlanEdit],
-            'permissions' => [Permission::PlanEdit, Permission::AiUse],
+            'permissions_before' => [Permission::PlanCopy],
+            'permissions' => [Permission::PlanCopy, Permission::AiUse],
         ])
         ->and($deleted->role_id)->toBe($role->id)
         ->and($deleted->data['moved'])->toBe(0);

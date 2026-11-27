@@ -16,8 +16,8 @@ import { localizedDay } from '@/components/socialhq/localizedDay';
 import type {
     CreativeWaiver,
     ItemPost,
-    PlanAbilities,
     PlanItemDetail,
+    PlanItemPageAbilities,
     PostBlocker,
 } from '@/components/socialhq/plan/item/types';
 import {
@@ -56,7 +56,7 @@ const props = defineProps<{
     hasCreative: boolean;
     /** Whether that creative is approved (its files go with the post). */
     creativeApproved: boolean;
-    abilities: PlanAbilities;
+    abilities: PlanItemPageAbilities;
 }>();
 
 const http = useHttp<
@@ -394,7 +394,7 @@ const createPost = async (): Promise<void> => {
                 </li>
             </ul>
             <p
-                v-if="abilities.canWork && offDayCount > 0 && followWarning"
+                v-if="abilities.canManage && offDayCount > 0 && followWarning"
                 class="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-foreground"
                 role="status"
                 data-testid="item-posts-follow-warning"
@@ -406,7 +406,7 @@ const createPost = async (): Promise<void> => {
                 {{ followWarning }}
             </p>
             <Button
-                v-if="abilities.canWork && offDayCount > 0"
+                v-if="abilities.canManage && offDayCount > 0"
                 variant="outline"
                 size="sm"
                 class="w-fit"
@@ -418,7 +418,7 @@ const createPost = async (): Promise<void> => {
             </Button>
         </div>
         <Button
-            v-if="abilities.canWork"
+            v-if="abilities.canCreatePost"
             class="w-full"
             :variant="ready && posts.length === 0 ? 'default' : 'outline'"
             :class="ready ? '' : 'text-muted-foreground'"
@@ -439,5 +439,12 @@ const createPost = async (): Promise<void> => {
                 )
             }}
         </Button>
+        <p
+            v-else-if="posts.length === 0"
+            class="text-xs text-muted-foreground"
+            data-testid="item-create-post-who"
+        >
+            {{ $t('socialhq_production.post.who_creates') }}
+        </p>
     </section>
 </template>

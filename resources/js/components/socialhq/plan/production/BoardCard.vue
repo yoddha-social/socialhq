@@ -26,6 +26,8 @@ const props = defineProps<{
     card: BoardCardData;
     /** The stages this viewer may move the card to, its own excluded. */
     targets: BriefStage[];
+    /** Whether this viewer may drag it at all (its assignee, a plan manager or an approver). */
+    movable?: boolean;
     dragging: boolean;
     highlighted: boolean;
     register: (el: HTMLElement, card: () => BoardCardHandle) => () => void;
@@ -43,8 +45,8 @@ onMounted(() => {
         cleanup = props.register(root.value, () => ({
             briefId: props.card.id,
             stage: props.card.stage,
-            // Every card can be reordered within its column; the columns decide where it may go.
-            movable: true,
+            // A card the viewer may move can be reordered within its column; the columns decide where it may go.
+            movable: props.movable !== false,
         }));
     }
 

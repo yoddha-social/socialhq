@@ -10,11 +10,11 @@ use App\SocialHq\Plan\ItemReview;
 use App\SocialHq\Plan\ItemVersion;
 use App\SocialHq\Plan\Placeholders;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Plan\PlanItem;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\PlanPage;
 use Carbon\CarbonImmutable;
-use Illuminate\Auth\Access\AuthorizationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -28,9 +28,10 @@ trait WorksOnPlans
     use AuthorizesMcpTool;
 
     /**
-     * The token's workspace when the caller may work on its plans, else a tool error.
+     * The token's workspace when the caller may do this planning work in it
+     * (reading, by default: every member), else a tool error.
      */
-    protected function planWorkspace(Request $request): Workspace|Response|ResponseFactory
+    protected function planWorkspace(Request $request, PlanWork $work = PlanWork::View): Workspace|Response|ResponseFactory
     {
         $workspace = $this->currentWorkspace($request);
 
@@ -38,9 +39,18 @@ trait WorksOnPlans
             return $workspace;
         }
 
-        return PlanAccess::canWork($request->user(), $workspace)
+        return PlanAccess::allows($request->user(), $workspace, $work)
             ? $workspace
-            : Response::error((new AuthorizationException)->getMessage());
+            : Response::error(PlanAccess::refusal($work));
+    }
+
+    /**
+     * A tool error when the caller may not do this work on the item (copy:
+     * on the items they own, or any item with "Manage the plan"), else null.
+     */
+    protected function refusalOn(Request $request, PlanItem $item, PlanWork $work): Response|ResponseFactory|null
+    {
+        return PlanAccess::allowsOn($request->user(), $item, $work) ? null : Response::error(PlanAccess::refusal($work));
     }
 
     /**

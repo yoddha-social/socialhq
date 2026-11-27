@@ -43,7 +43,7 @@ test('a switch turns on what it needs, says so, and saves', function () {
     $page->assertNoJavaScriptErrors();
 
     expect($editor->fresh()->grantedPermissions())->toBe([
-        Permission::PostsCreate, Permission::PostsPublish, Permission::PostsApprove, Permission::PlanEdit, Permission::AiUse,
+        Permission::PostsCreate, Permission::PostsPublish, Permission::PostsApprove, Permission::PlanCopy, Permission::Comment, Permission::AiUse,
     ]);
 });
 

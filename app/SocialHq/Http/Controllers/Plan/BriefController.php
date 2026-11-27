@@ -7,6 +7,7 @@ namespace App\SocialHq\Http\Controllers\Plan;
 use App\Http\Controllers\Controller;
 use App\SocialHq\Http\Requests\Plan\UpdateBriefRequest;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Plan\PlanItem;
 use App\SocialHq\Plan\ReviewKind;
 use App\SocialHq\Production\Brief;
@@ -33,7 +34,7 @@ class BriefController extends Controller
 
     public function store(Request $request, int $item): RedirectResponse
     {
-        $planItem = PlanAccess::item($request, $item);
+        $planItem = PlanAccess::item($request, $item, PlanWork::Manage);
         $kind = $planItem->creative->briefKind();
 
         if ($kind === null) {
@@ -71,7 +72,11 @@ class BriefController extends Controller
      */
     public function update(UpdateBriefRequest $request, int $item): RedirectResponse
     {
-        $brief = PlanAccess::item($request, $item)->brief ?? abort(Response::HTTP_NOT_FOUND);
+        $brief = PlanAccess::item($request, $item, PlanWork::Creative)->brief ?? abort(Response::HTTP_NOT_FOUND);
+
+        // Assigning is a plan manager's (owner decision 2026-11-27: no self-assigning).
+        $reassigned = $request->has('assignee_id') && $request->validated('assignee_id') !== $brief->assignee_id;
+        abort_if($reassigned && ! PlanAccess::canManage($request->user(), $brief->workspace), Response::HTTP_FORBIDDEN, PlanAccess::refusal(PlanWork::Manage));
 
         DB::transaction(function () use ($brief, $request): void {
             $locked = Brief::query()->lockForUpdate()->findOrFail($brief->id);

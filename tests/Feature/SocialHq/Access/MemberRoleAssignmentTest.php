@@ -29,7 +29,7 @@ beforeEach(function () {
     $this->roles = Roles::ensureBuiltIns($this->workspace->account_id);
 
     // Someone who manages members but holds little else: a custom role.
-    $this->teamLead = Role::factory()->withPermissions([Permission::PostsCreate, Permission::PlanEdit, Permission::AiUse, Permission::TeamManage])
+    $this->teamLead = Role::factory()->withPermissions([Permission::PostsCreate, Permission::PlanCopy, Permission::PlanCreative, Permission::Comment, Permission::AiUse, Permission::TeamManage])
         ->create(['account_id' => $this->workspace->account_id, 'name' => 'Team lead']);
 });
 
@@ -172,7 +172,7 @@ test('an invite carries its role, and the person joins with it', function () {
     $access = WorkspaceAccess::of($person->fresh(), $this->workspace);
 
     expect($access->role?->id)->toBe($this->roles['designer']->id)
-        ->and($access->permissions)->toBe([Permission::PlanEdit, Permission::AiUse]);
+        ->and($access->permissions)->toBe([Permission::PlanCreative, Permission::Comment, Permission::AiUse]);
 });
 
 test('an invite with a role above the inviter’s access is refused', function () {

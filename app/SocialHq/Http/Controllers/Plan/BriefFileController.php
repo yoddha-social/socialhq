@@ -8,6 +8,7 @@ use App\Enums\Media\Type as MediaType;
 use App\Http\Controllers\Controller;
 use App\SocialHq\Http\Requests\Plan\StoreBriefFileRequest;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Production\BriefFile;
 use App\SocialHq\Production\BriefRounds;
 use App\SocialHq\Production\BriefStorage;
@@ -24,7 +25,7 @@ class BriefFileController extends Controller
 {
     public function store(StoreBriefFileRequest $request, int $item): RedirectResponse
     {
-        $brief = PlanAccess::item($request, $item)->brief ?? abort(Response::HTTP_NOT_FOUND);
+        $brief = PlanAccess::item($request, $item, PlanWork::Creative)->brief ?? abort(Response::HTTP_NOT_FOUND);
 
         BriefRounds::upload($brief, $request->user(), $request->file('file'), (string) $request->file('file')->getMimeType(), $request->validated('note'));
 

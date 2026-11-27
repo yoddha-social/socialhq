@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\SocialHq\Http\Requests\Plan\UpdateItemKeywordsRequest;
 use App\SocialHq\Knowledge\Keywords\KeywordPicker;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Http\RedirectResponse;
 
 /**
@@ -19,7 +20,7 @@ class ItemKeywordsController extends Controller
 {
     public function update(UpdateItemKeywordsRequest $request, int $item): RedirectResponse
     {
-        $planItem = PlanAccess::item($request, $item);
+        $planItem = PlanAccess::item($request, $item, PlanWork::Copy);
         $chosen = $request->validated('keywords');
 
         $planItem->update([

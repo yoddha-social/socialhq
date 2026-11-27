@@ -48,7 +48,18 @@ export const useWorkspaceAbilities = () => {
         canManageApiKeys: can('api_keys.manage'),
         canManageTeam: can('team.manage'),
         canEditBrand: can('brand.edit'),
-        canWorkOnPlans: can('plan.edit'),
+        // Social HQ planning: everyone reads the plan; these say who changes what.
+        canWorkOnPlans: computed(
+            () =>
+                permissions.value.has('plan.manage') ||
+                permissions.value.has('plan.copy') ||
+                permissions.value.has('plan.creative'),
+        ),
+        canManagePlan: can('plan.manage'),
+        canWriteCopy: can('plan.copy'),
+        canWorkOnCreatives: can('plan.creative'),
+        canApprovePlanWork: can('plan.approve'),
+        canComment: can('comment'),
         canManageBilling: isOwner,
         canCreateWorkspace: isOwner,
     };

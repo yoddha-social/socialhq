@@ -54,7 +54,7 @@ test('the owner sees every role with who has it in every workspace', function ()
             ->where('canManage', true)
             ->where('scope', 'company')
             ->where('owner.id', $this->owner->id)
-            ->has('catalog', 5)
+            ->has('catalog', 6)
             ->has('roles', 5)
             ->where('roles', function ($roles) use ($editor) {
                 $roles = collect($roles)->all();
@@ -118,7 +118,7 @@ test('a role of another company is not found', function () {
 });
 
 test('the invite dialog gets the roles this person may give', function () {
-    $lead = Role::factory()->withPermissions([Permission::PostsCreate, Permission::PlanEdit, Permission::AiUse, Permission::TeamManage])
+    $lead = Role::factory()->withPermissions([Permission::PostsCreate, Permission::PlanCopy, Permission::PlanCreative, Permission::Comment, Permission::AiUse, Permission::TeamManage])
         ->create(['account_id' => $this->workspace->account_id, 'name' => 'Team lead']);
     $member = rolePagesMember($this->workspace, $lead);
 
@@ -139,7 +139,7 @@ test('the invite dialog gets the roles this person may give', function () {
 
 test('creating a role opens it', function () {
     $this->actingAs($this->owner)
-        ->post(route('socialhq.roles.store'), ['name' => 'Video producer', 'permissions' => [Permission::PlanEdit]])
+        ->post(route('socialhq.roles.store'), ['name' => 'Video producer', 'permissions' => [Permission::PlanCopy]])
         ->assertRedirect(route('socialhq.roles.show', Role::query()->where('name', 'Video producer')->sole()));
 });
 

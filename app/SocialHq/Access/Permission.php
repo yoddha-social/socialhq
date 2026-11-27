@@ -8,8 +8,8 @@ namespace App\SocialHq\Access;
  * The permissions a role can hold in a workspace. Each one is a single check
  * in the app (WorkspacePolicy, PlanAccess, BrandKnowledge, AiAccess), so a
  * switch never promises more than the app enforces. Seeing the workspace
- * (calendar, posts, insights, brand knowledge) comes with membership and is
- * not a permission.
+ * (calendar, posts, insights, brand knowledge, the plan) comes with
+ * membership and is not a permission.
  *
  * Owner-only things (roles, company AI, creating and deleting workspaces,
  * billing) are not permissions: no role can hold them.
@@ -24,9 +24,15 @@ final class Permission
 
     public const RepurposeManage = 'repurpose.manage';
 
-    public const PlanEdit = 'plan.edit';
+    public const PlanManage = 'plan.manage';
+
+    public const PlanCopy = 'plan.copy';
+
+    public const PlanCreative = 'plan.creative';
 
     public const PlanApprove = 'plan.approve';
+
+    public const Comment = 'comment';
 
     public const BrandEdit = 'brand.edit';
 
@@ -56,9 +62,16 @@ final class Permission
             self::PostsApprove => [self::PostsPublish],
             self::RepurposeManage => [self::PostsPublish],
         ],
+        // Copy and creatives cover the person's own or assigned items; with
+        // "Manage the plan", every item (PlanAccess).
         'plan' => [
-            self::PlanEdit => [],
-            self::PlanApprove => [self::PlanEdit],
+            self::PlanManage => [],
+            self::PlanCopy => [],
+            self::PlanCreative => [],
+            self::PlanApprove => [],
+        ],
+        'comments' => [
+            self::Comment => [],
         ],
         'content' => [
             self::BrandEdit => [],

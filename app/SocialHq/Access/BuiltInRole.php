@@ -35,14 +35,20 @@ enum BuiltInRole: string
                 Permission::PostsPublish,
                 Permission::PostsApprove,
                 Permission::RepurposeManage,
-                Permission::PlanEdit,
+                Permission::PlanManage,
+                Permission::PlanCopy,
+                Permission::PlanCreative,
                 Permission::PlanApprove,
+                Permission::Comment,
                 Permission::BrandEdit,
                 Permission::AiUse,
+                Permission::ChannelsManage,
             ],
-            self::Editor => [Permission::PostsCreate, Permission::PlanEdit, Permission::AiUse],
-            self::Designer => [Permission::PlanEdit, Permission::AiUse],
-            self::Viewer => [],
+            // Writes the copy of the items they own, and posts that wait for approval.
+            self::Editor => [Permission::PostsCreate, Permission::PlanCopy, Permission::Comment, Permission::AiUse],
+            // Works on the briefs assigned to them; AI for brief drafts (graphics are made elsewhere).
+            self::Designer => [Permission::PlanCreative, Permission::Comment, Permission::AiUse],
+            self::Viewer => [Permission::Comment],
         };
     }
 

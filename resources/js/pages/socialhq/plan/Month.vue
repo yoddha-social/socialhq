@@ -160,7 +160,7 @@ const STATUS_BADGE: Record<string, 'secondary' | 'info' | 'success'> = {
 
 const canSubmit = computed(
     () =>
-        props.abilities.canWork &&
+        props.abilities.canManage &&
         status.value === 'draft' &&
         plannedCount.value > 0,
 );
@@ -406,7 +406,7 @@ const openBrandSettings = (): void => {
                     }}</span>
                 </Button>
                 <Button
-                    v-if="abilities.canWork && hasChannels"
+                    v-if="abilities.canManage && hasChannels"
                     class="max-sm:w-8 max-sm:px-0"
                     :aria-label="$t('socialhq_plan.actions.add_item')"
                     data-testid="plan-add-item"
@@ -557,11 +557,17 @@ const openBrandSettings = (): void => {
                 />
 
                 <div
-                    v-if="!abilities.canWork"
+                    v-if="!abilities.canManage"
                     class="rounded-xl border border-border-strong bg-card px-4 py-3 text-sm text-muted-foreground"
                     data-testid="plan-read-only"
                 >
-                    {{ $t('socialhq_plan.read_only') }}
+                    {{
+                        $t(
+                            abilities.canWork
+                                ? 'socialhq_plan.read_only_worker'
+                                : 'socialhq_plan.read_only',
+                        )
+                    }}
                 </div>
 
                 <div
@@ -591,7 +597,7 @@ const openBrandSettings = (): void => {
                             }}
                         </p>
                     </div>
-                    <div v-if="abilities.canWork" class="flex gap-2">
+                    <div v-if="abilities.canManage" class="flex gap-2">
                         <Button
                             variant="outline"
                             data-testid="plan-empty-add"
@@ -629,7 +635,7 @@ const openBrandSettings = (): void => {
                         }}
                     </p>
                     <Button
-                        v-if="abilities.canWork"
+                        v-if="abilities.canManage"
                         size="sm"
                         variant="outline"
                         :loading="acceptAllProcessing"
@@ -671,7 +677,7 @@ const openBrandSettings = (): void => {
                         :items="items"
                         :events="events"
                         :lookups="lookups"
-                        :can-work="abilities.canWork"
+                        :can-work="abilities.canManage"
                         :busy-item-id="busyItemId"
                         @open="openItem"
                         @accept="acceptOne"
@@ -683,7 +689,7 @@ const openBrandSettings = (): void => {
                             v-if="items.length"
                             :items="items"
                             :lookups="lookups"
-                            :can-work="abilities.canWork"
+                            :can-work="abilities.canManage"
                             :busy-item-id="busyItemId"
                             @open="openItem"
                             @accept="acceptOne"
@@ -717,7 +723,7 @@ const openBrandSettings = (): void => {
         :owners="owners"
         :pillars="pillars"
         :creatives="creatives"
-        :can-work="abilities.canWork"
+        :can-work="abilities.canManage"
         :main-timezone="audience.mainTimezone"
     />
 

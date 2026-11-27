@@ -15,6 +15,7 @@ use App\SocialHq\Plan\Ai\GeneratePlanSuggestions;
 use App\SocialHq\Plan\ContentPlan;
 use App\SocialHq\Plan\GenerationStatus;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\PlannerOptions;
 use App\SocialHq\Plan\PlanOptions;
@@ -36,7 +37,7 @@ class PlanGenerationController extends Controller
 
     public function store(GeneratePlanRequest $request, string $month): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request);
+        $workspace = PlanAccess::workspace($request, PlanWork::Manage);
         $user = $request->user();
 
         if (! AiRouter::isAvailable(AiTask::Structured)) {

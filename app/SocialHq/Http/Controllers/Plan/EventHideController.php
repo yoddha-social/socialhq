@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\SocialHq\Events\EventFlag;
 use App\SocialHq\Events\EventHide;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -21,7 +22,7 @@ class EventHideController extends Controller
 {
     public function store(Request $request, int $event): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $found = EventController::find($workspace, $event);
 
         if ($found->workspace_id !== null) {
@@ -36,7 +37,7 @@ class EventHideController extends Controller
 
     public function destroy(Request $request, int $event): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $found = EventController::find($workspace, $event);
 
         EventHide::query()->where('workspace_id', $workspace->id)->where('event_id', $found->id)->delete();

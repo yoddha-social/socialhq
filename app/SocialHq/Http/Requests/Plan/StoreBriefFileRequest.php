@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\SocialHq\Http\Requests\Plan;
 
 use App\Enums\Media\Type as MediaType;
+use App\SocialHq\Http\Requests\Plan\Concerns\AuthorizesPlanWork;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -16,6 +18,13 @@ use Illuminate\Validation\Validator;
  */
 class StoreBriefFileRequest extends FormRequest
 {
+    use AuthorizesPlanWork;
+
+    public function authorize(): bool
+    {
+        return $this->allowsPlanWork(PlanWork::Creative);
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */

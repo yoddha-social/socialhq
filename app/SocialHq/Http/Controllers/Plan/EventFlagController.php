@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\SocialHq\Events\EventFlag;
 use App\SocialHq\Http\Requests\Plan\StoreEventFlagRequest;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -22,7 +23,7 @@ class EventFlagController extends Controller
 {
     public function store(StoreEventFlagRequest $request, int $event): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request);
+        $workspace = PlanAccess::workspace($request, PlanWork::Copy);
         $found = EventController::find($workspace, $event);
 
         EventFlag::query()->create([
@@ -37,7 +38,7 @@ class EventFlagController extends Controller
 
     public function destroy(Request $request, int $flag): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $found = EventFlag::query()->where('workspace_id', $workspace->id)->open()->findOrFail($flag);
 
         $found->update(['resolved_at' => now(), 'resolved_by' => $request->user()->id]);

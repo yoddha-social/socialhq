@@ -9,6 +9,7 @@ use App\SocialHq\Http\Requests\Plan\UpdatePlanGoalsRequest;
 use App\SocialHq\Plan\ContentPlan;
 use App\SocialHq\Plan\ItemStatus;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\PlanPage;
 use App\SocialHq\Plan\PlanStatus;
@@ -35,7 +36,7 @@ class PlanController extends Controller
 
     public function updateGoals(UpdatePlanGoalsRequest $request, string $month): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request);
+        $workspace = PlanAccess::workspace($request, PlanWork::Manage);
 
         PlanMonth::findOrCreate($workspace, PlanMonth::parse($month, $request->user()), $request->user())
             ->update(['goals' => $request->validated('goals')]);
@@ -49,7 +50,7 @@ class PlanController extends Controller
      */
     public function submit(Request $request, string $month): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request);
+        $workspace = PlanAccess::workspace($request, PlanWork::Manage);
         $found = PlanMonth::find($workspace, PlanMonth::parse($month, $request->user()));
 
         DB::transaction(function () use ($found, $request): void {
@@ -72,7 +73,7 @@ class PlanController extends Controller
      */
     public function approve(Request $request, string $month): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $found = PlanMonth::find($workspace, PlanMonth::parse($month, $request->user()));
 
         DB::transaction(function () use ($found, $request): void {

@@ -13,6 +13,7 @@ use App\SocialHq\Http\Requests\Plan\ConfirmShownEventsRequest;
 use App\SocialHq\Http\Requests\Plan\UndoConfirmShownEventsRequest;
 use App\SocialHq\Http\Requests\Plan\VerifyCalendarEventRequest;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Plan\PlanMonth;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,7 +34,7 @@ class EventVerificationController extends Controller
 {
     public function store(VerifyCalendarEventRequest $request, int $event): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $found = EventController::find($workspace, $event);
         EventController::ensureMayChange($request, $workspace, shared: $found->workspace_id === null);
 
@@ -69,7 +70,7 @@ class EventVerificationController extends Controller
      */
     public function storeShown(ConfirmShownEventsRequest $request): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $today = EventController::today($request);
         $upcoming = $request->validated('view') === 'upcoming';
         $month = PlanMonth::tryParse($request->validated('month')) ?? $today->startOfMonth();
@@ -122,7 +123,7 @@ class EventVerificationController extends Controller
      */
     public function destroyShown(UndoConfirmShownEventsRequest $request): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
 
         $undone = CalendarEvent::query()
             ->visibleTo($workspace)
@@ -137,7 +138,7 @@ class EventVerificationController extends Controller
 
     public function destroy(Request $request, int $event): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $found = EventController::find($workspace, $event);
         EventController::ensureMayChange($request, $workspace, shared: $found->workspace_id === null);
 

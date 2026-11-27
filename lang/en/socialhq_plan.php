@@ -46,7 +46,8 @@ return [
         'approved' => 'Plan approved.',
     ],
     'ai_off' => 'AI drafts are off. Ask whoever runs Social HQ to turn them on.',
-    'read_only' => 'You can view this plan but not change it. To plan posts here, ask a workspace admin to let you create posts.',
+    'read_only' => 'You can read this plan. Someone who manages the plan adds and changes its items.',
+    'read_only_worker' => 'Someone who manages the plan adds, moves and changes items. Open an item to work on what’s yours.',
     'empty' => [
         'no_channels_title' => 'You haven\'t connected a channel yet',
         'no_channels_body' => 'To plan posts, connect the channels this brand posts to.',
@@ -153,7 +154,7 @@ return [
         'add_title' => 'New item',
         'edit_title' => 'Edit item',
         'description' => 'What to post, where and when. Copy and the brief come next, on the item\'s page.',
-        'read_only' => 'You can view this item but not change it. To change it, ask a workspace admin to let you create posts.',
+        'read_only' => 'Only someone who manages the plan changes an item’s details. Open the item to work on its copy or brief.',
         'open_item' => 'Open item',
         'title' => 'Title',
         'title_placeholder' => 'A short working title',

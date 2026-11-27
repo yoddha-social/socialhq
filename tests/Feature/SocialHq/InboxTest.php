@@ -110,8 +110,10 @@ test('a creative sent back with nobody assigned waits for the item\'s owner', fu
     $this->sentBack->update(['assignee_id' => null]);
     $this->sentBack->item->update(['owner_id' => $this->writer->id]);
 
+    // The writer now owns that item, whose copy isn't written yet: it counts as their copy to write too.
     expect(WaitingForYou::count($this->designer, $this->workspace))->toBe(0)
-        ->and(WaitingForYou::count($this->writer, $this->workspace))->toBe(2);
+        ->and(WaitingForYou::count($this->writer, $this->workspace))->toBe(3)
+        ->and(WaitingForYou::sections($this->writer, $this->workspace)['assigned_copy'])->toHaveCount(1);
 });
 
 test('nothing from another workspace shows', function () {

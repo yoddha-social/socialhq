@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
     $this->migration = require collect(glob(database_path('migrations/socialhq/*_create_shq_roles_table.php')))->sole();
+    // "Work on plans" was split later (2026-11-27); a database upgraded today runs both.
+    $this->split = require collect(glob(database_path('migrations/socialhq/*_split_plan_permission_in_shq_roles.php')))->sole();
     $this->migration->down();
 });
 
@@ -97,13 +99,14 @@ test('a member who published directly becomes a Manager and keeps publishing', f
     ['workspace' => $workspace, 'users' => $users] = rolesMigrationSeed();
 
     $this->migration->up();
+    $this->split->up();
 
     $publisher = $users['publisher']->fresh();
 
     expect(rolesMigrationRoleKey($workspace, $publisher))->toBe('manager')
         ->and(rolesMigrationRoleKey($workspace, $users['reviewed']))->toBe('editor')
         ->and($publisher->canPublishDirectlyIn($workspace))->toBeTrue()
-        ->and(WorkspaceAccess::of($users['reviewed']->fresh(), $workspace)->permissions)->toBe([Permission::PostsCreate, Permission::PlanEdit, Permission::AiUse]);
+        ->and(WorkspaceAccess::of($users['reviewed']->fresh(), $workspace)->permissions)->toBe([Permission::PostsCreate, Permission::PlanCopy, Permission::Comment, Permission::AiUse]);
 });
 
 test('the migration rolls back', function () {

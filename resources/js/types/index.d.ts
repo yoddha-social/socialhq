@@ -9,10 +9,18 @@ import type {
     TimeFormat,
     WeekStart,
 } from '@/preferences';
-import type { ScrollChangelogEntries, SharedChangelog } from '@/types/changelog';
+import type {
+    ScrollChangelogEntries,
+    SharedChangelog,
+} from '@/types/changelog';
 import type { AuthPlan, Features, PlanOption } from '@/types/plan';
 
-export type { AuthPlan, BillingInterval, Features, PlanOption } from '@/types/plan';
+export type {
+    AuthPlan,
+    BillingInterval,
+    Features,
+    PlanOption,
+} from '@/types/plan';
 export type { WelcomeStep } from '@/types/welcome';
 
 export interface Workspace {
@@ -34,8 +42,11 @@ export type WorkspacePermission =
     | 'posts.publish'
     | 'posts.approve'
     | 'repurpose.manage'
-    | 'plan.edit'
+    | 'plan.manage'
+    | 'plan.copy'
+    | 'plan.creative'
     | 'plan.approve'
+    | 'comment'
     | 'brand.edit'
     | 'ai.use'
     | 'channels.manage'

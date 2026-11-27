@@ -21,7 +21,7 @@ import ReviewDecisionDialog from '@/components/socialhq/plan/item/ReviewDecision
 import type {
     BriefDetail,
     BriefFileRow,
-    PlanAbilities,
+    PlanItemPageAbilities,
 } from '@/components/socialhq/plan/item/types';
 import { trackUnsavedWork } from '@/components/socialhq/plan/item/unsavedWork';
 import { Button } from '@/components/ui/button';
@@ -41,7 +41,7 @@ import { store as storeFile } from '@/routes/socialhq/plan/items/brief/files';
 const props = defineProps<{
     itemId: number;
     brief: BriefDetail;
-    abilities: PlanAbilities;
+    abilities: PlanItemPageAbilities;
 }>();
 
 const rounds = computed(() => props.brief.rounds ?? []);
@@ -362,7 +362,7 @@ const downloadUrl = (file: BriefFileRow): string => `${file.url}?download=1`;
                     </Button>
                 </template>
                 <Button
-                    v-if="canSubmit && abilities.canWork"
+                    v-if="canSubmit && abilities.canEditCreative"
                     variant="outline"
                     :loading="submitting"
                     data-testid="item-creative-submit"
@@ -396,7 +396,7 @@ const downloadUrl = (file: BriefFileRow): string => `${file.url}?download=1`;
              a positioned ancestor it is placed against the layout's <main>, far below its bottom, and
              focusing it scrolls <main> past the page, leaving it blank. -->
         <div
-            v-if="acceptsUploads && abilities.canWork"
+            v-if="acceptsUploads && abilities.canEditCreative"
             class="relative mx-5 mt-4 grid gap-3 rounded-lg border border-dashed p-4"
             data-testid="item-creative-upload"
         >

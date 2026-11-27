@@ -15,7 +15,7 @@ import DatePicker from '@/components/DatePicker.vue';
 import { reviewBadgeVariant } from '@/components/socialhq/plan/copyStatus';
 import type {
     BriefDetail,
-    PlanAbilities,
+    PlanItemPageAbilities,
     PlanPerson,
 } from '@/components/socialhq/plan/item/types';
 import { trackUnsavedWork } from '@/components/socialhq/plan/item/unsavedWork';
@@ -47,7 +47,7 @@ const props = defineProps<{
     brief: BriefDetail | null;
     briefKind: 'graphic' | 'video' | null;
     team: PlanPerson[];
-    abilities: PlanAbilities;
+    abilities: PlanItemPageAbilities;
     aiAvailable: boolean;
 }>();
 
@@ -234,7 +234,7 @@ const replaceWithDraft = (): void => {
             </h2>
             <div v-if="brief" class="flex flex-wrap items-center gap-2">
                 <Button
-                    v-if="aiAvailable && abilities.canWork"
+                    v-if="aiAvailable && abilities.canEditCreative"
                     variant="ghost"
                     class="min-w-44 bg-primary-subtle text-primary-text hover:bg-primary-subtle/80"
                     :disabled="aiHttp.processing"
@@ -276,7 +276,7 @@ const replaceWithDraft = (): void => {
                 {{ $t(`socialhq_production.brief.needed.${briefKind}`) }}
             </p>
             <Button
-                v-if="abilities.canWork"
+                v-if="abilities.canManage"
                 :loading="creating"
                 data-testid="item-brief-create"
                 @click="createBrief"
@@ -291,188 +291,207 @@ const replaceWithDraft = (): void => {
             data-testid="item-brief-form"
             @submit.prevent="save"
         >
-            <p
-                v-if="aiError"
-                class="text-sm text-destructive-text"
-                role="alert"
-                data-testid="item-brief-ai-error"
+            <fieldset
+                :disabled="!abilities.canEditCreative"
+                class="contents"
+                data-testid="item-brief-fields"
             >
-                {{ aiError }}
-            </p>
-            <div
-                v-if="hasPending"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-info-subtle px-3 py-2 text-sm text-info-text"
-                role="status"
-                data-testid="item-brief-ai-conflict"
-            >
-                <span>{{ $t('socialhq_production.brief.ai_conflict') }}</span>
-                <span class="flex gap-2">
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        data-testid="item-brief-ai-keep"
-                        @click="keepMine"
-                    >
-                        {{ $t('socialhq_production.brief.ai_keep') }}
-                    </Button>
-                    <Button
-                        type="button"
-                        size="sm"
-                        data-testid="item-brief-ai-replace"
-                        @click="replaceWithDraft"
-                    >
-                        {{ $t('socialhq_production.brief.ai_replace') }}
-                    </Button>
-                </span>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-3">
-                <div class="grid gap-2">
-                    <Label for="socialhq-brief-kind">
-                        {{ $t('socialhq_production.brief.kind') }}
-                    </Label>
-                    <NativeSelect
-                        id="socialhq-brief-kind"
-                        v-model="form.kind"
-                        class="w-full"
-                        disabled
-                        data-testid="item-brief-kind"
-                    >
-                        <NativeSelectOption value="graphic">
-                            {{ $t('socialhq_production.brief.kinds.graphic') }}
-                        </NativeSelectOption>
-                        <NativeSelectOption value="video">
-                            {{ $t('socialhq_production.brief.kinds.video') }}
-                        </NativeSelectOption>
-                    </NativeSelect>
-                </div>
-                <div class="grid gap-2">
-                    <Label for="socialhq-brief-assignee">
-                        {{ $t('socialhq_production.brief.assignee') }}
-                    </Label>
-                    <NativeSelect
-                        id="socialhq-brief-assignee"
-                        v-model="form.assignee_id"
-                        class="w-full"
-                        :aria-invalid="
-                            form.errors.assignee_id ? true : undefined
-                        "
-                        data-testid="item-brief-assignee"
-                    >
-                        <NativeSelectOption value="">
-                            {{ $t('socialhq_production.brief.unassigned') }}
-                        </NativeSelectOption>
-                        <NativeSelectOption
-                            v-for="person in team"
-                            :key="person.id"
-                            :value="person.id"
-                        >
-                            {{ person.name }}
-                        </NativeSelectOption>
-                    </NativeSelect>
-                    <p
-                        v-if="form.errors.assignee_id"
-                        class="text-sm text-destructive-text"
-                    >
-                        {{ form.errors.assignee_id }}
-                    </p>
-                </div>
-                <div class="grid gap-2">
-                    <Label for="socialhq-brief-due">
-                        {{ $t('socialhq_production.brief.due_on') }}
-                    </Label>
-                    <DatePicker
-                        name="socialhq-brief-due"
-                        :model-value="form.due_on"
-                        :show-time="false"
-                        align="start"
-                        data-testid="item-brief-due"
-                        @update:model-value="setDueOn"
-                    />
-                    <p
-                        v-if="form.errors.due_on"
-                        class="text-sm text-destructive-text"
-                    >
-                        {{ form.errors.due_on }}
-                    </p>
-                </div>
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="socialhq-brief-format">
-                    {{ $t('socialhq_production.brief.format_notes') }}
-                </Label>
-                <Textarea
-                    id="socialhq-brief-format"
-                    v-model="form.format_notes"
-                    class="min-h-16"
-                    data-testid="item-brief-format"
-                />
-            </div>
-            <div class="grid gap-2">
-                <Label for="socialhq-brief-text">
-                    {{ $t('socialhq_production.brief.on_screen_text') }}
-                </Label>
-                <Textarea
-                    id="socialhq-brief-text"
-                    v-model="form.on_screen_text"
-                    class="min-h-24"
-                    :placeholder="
-                        $t(
-                            'socialhq_production.brief.on_screen_text_placeholder',
-                        )
-                    "
-                    data-testid="item-brief-text"
-                />
-            </div>
-            <div class="grid gap-2">
-                <Label for="socialhq-brief-direction">
-                    {{ $t('socialhq_production.brief.direction') }}
-                </Label>
-                <Textarea
-                    id="socialhq-brief-direction"
-                    v-model="form.direction"
-                    class="min-h-32"
-                    :placeholder="
-                        $t('socialhq_production.brief.direction_placeholder')
-                    "
-                    data-testid="item-brief-direction"
-                />
-            </div>
-            <div class="grid gap-2">
-                <Label for="socialhq-brief-references">
-                    {{ $t('socialhq_production.brief.references') }}
-                </Label>
-                <Textarea
-                    id="socialhq-brief-references"
-                    v-model="form.references"
-                    class="min-h-20"
-                    :placeholder="
-                        $t('socialhq_production.brief.references_placeholder')
-                    "
-                    data-testid="item-brief-references"
-                />
-                <ul
-                    v-if="referenceLinks.length"
-                    class="grid gap-1 text-sm"
-                    data-testid="item-brief-reference-links"
+                <p
+                    v-if="aiError"
+                    class="text-sm text-destructive-text"
+                    role="alert"
+                    data-testid="item-brief-ai-error"
                 >
-                    <li v-for="link in referenceLinks" :key="link">
-                        <a
-                            :href="link"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="inline-flex max-w-full items-center gap-1 text-primary-text hover:underline"
+                    {{ aiError }}
+                </p>
+                <div
+                    v-if="hasPending"
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-info-subtle px-3 py-2 text-sm text-info-text"
+                    role="status"
+                    data-testid="item-brief-ai-conflict"
+                >
+                    <span>{{
+                        $t('socialhq_production.brief.ai_conflict')
+                    }}</span>
+                    <span class="flex gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            data-testid="item-brief-ai-keep"
+                            @click="keepMine"
                         >
-                            <IconExternalLink class="size-3.5 shrink-0" />
-                            <span class="truncate">{{ link }}</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
+                            {{ $t('socialhq_production.brief.ai_keep') }}
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            data-testid="item-brief-ai-replace"
+                            @click="replaceWithDraft"
+                        >
+                            {{ $t('socialhq_production.brief.ai_replace') }}
+                        </Button>
+                    </span>
+                </div>
 
-            <div v-if="abilities.canWork" class="flex justify-end">
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <div class="grid gap-2">
+                        <Label for="socialhq-brief-kind">
+                            {{ $t('socialhq_production.brief.kind') }}
+                        </Label>
+                        <NativeSelect
+                            id="socialhq-brief-kind"
+                            v-model="form.kind"
+                            class="w-full"
+                            disabled
+                            data-testid="item-brief-kind"
+                        >
+                            <NativeSelectOption value="graphic">
+                                {{
+                                    $t(
+                                        'socialhq_production.brief.kinds.graphic',
+                                    )
+                                }}
+                            </NativeSelectOption>
+                            <NativeSelectOption value="video">
+                                {{
+                                    $t('socialhq_production.brief.kinds.video')
+                                }}
+                            </NativeSelectOption>
+                        </NativeSelect>
+                    </div>
+                    <div class="grid gap-2">
+                        <Label for="socialhq-brief-assignee">
+                            {{ $t('socialhq_production.brief.assignee') }}
+                        </Label>
+                        <NativeSelect
+                            id="socialhq-brief-assignee"
+                            v-model="form.assignee_id"
+                            class="w-full"
+                            :disabled="!abilities.canManage"
+                            :aria-invalid="
+                                form.errors.assignee_id ? true : undefined
+                            "
+                            data-testid="item-brief-assignee"
+                        >
+                            <NativeSelectOption value="">
+                                {{ $t('socialhq_production.brief.unassigned') }}
+                            </NativeSelectOption>
+                            <NativeSelectOption
+                                v-for="person in team"
+                                :key="person.id"
+                                :value="person.id"
+                            >
+                                {{ person.name }}
+                            </NativeSelectOption>
+                        </NativeSelect>
+                        <p
+                            v-if="form.errors.assignee_id"
+                            class="text-sm text-destructive-text"
+                        >
+                            {{ form.errors.assignee_id }}
+                        </p>
+                    </div>
+                    <div class="grid gap-2">
+                        <Label for="socialhq-brief-due">
+                            {{ $t('socialhq_production.brief.due_on') }}
+                        </Label>
+                        <DatePicker
+                            name="socialhq-brief-due"
+                            :model-value="form.due_on"
+                            :show-time="false"
+                            align="start"
+                            data-testid="item-brief-due"
+                            @update:model-value="setDueOn"
+                        />
+                        <p
+                            v-if="form.errors.due_on"
+                            class="text-sm text-destructive-text"
+                        >
+                            {{ form.errors.due_on }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="socialhq-brief-format">
+                        {{ $t('socialhq_production.brief.format_notes') }}
+                    </Label>
+                    <Textarea
+                        id="socialhq-brief-format"
+                        v-model="form.format_notes"
+                        class="min-h-16"
+                        data-testid="item-brief-format"
+                    />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="socialhq-brief-text">
+                        {{ $t('socialhq_production.brief.on_screen_text') }}
+                    </Label>
+                    <Textarea
+                        id="socialhq-brief-text"
+                        v-model="form.on_screen_text"
+                        class="min-h-24"
+                        :placeholder="
+                            $t(
+                                'socialhq_production.brief.on_screen_text_placeholder',
+                            )
+                        "
+                        data-testid="item-brief-text"
+                    />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="socialhq-brief-direction">
+                        {{ $t('socialhq_production.brief.direction') }}
+                    </Label>
+                    <Textarea
+                        id="socialhq-brief-direction"
+                        v-model="form.direction"
+                        class="min-h-32"
+                        :placeholder="
+                            $t(
+                                'socialhq_production.brief.direction_placeholder',
+                            )
+                        "
+                        data-testid="item-brief-direction"
+                    />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="socialhq-brief-references">
+                        {{ $t('socialhq_production.brief.references') }}
+                    </Label>
+                    <Textarea
+                        id="socialhq-brief-references"
+                        v-model="form.references"
+                        class="min-h-20"
+                        :placeholder="
+                            $t(
+                                'socialhq_production.brief.references_placeholder',
+                            )
+                        "
+                        data-testid="item-brief-references"
+                    />
+                    <ul
+                        v-if="referenceLinks.length"
+                        class="grid gap-1 text-sm"
+                        data-testid="item-brief-reference-links"
+                    >
+                        <li v-for="link in referenceLinks" :key="link">
+                            <a
+                                :href="link"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex max-w-full items-center gap-1 text-primary-text hover:underline"
+                            >
+                                <IconExternalLink class="size-3.5 shrink-0" />
+                                <span class="truncate">{{ link }}</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </fieldset>
+
+            <div v-if="abilities.canEditCreative" class="flex justify-end">
                 <Button
                     type="submit"
                     :disabled="!form.isDirty"

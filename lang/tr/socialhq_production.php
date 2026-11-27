@@ -191,6 +191,8 @@ return [
         'open' => 'Open',
         'open_on_network' => 'See it on the network',
         'create_another' => 'Create another post',
+        // Shown instead of "Create post" to someone who may not create this item's post.
+        'who_creates' => 'The item’s owner, or someone who manages the plan, creates the post once everything is approved.',
         'time_in_composer' => 'The composer shows the channel’s time zone: :channel_time in :channel_place is :time in :place.',
         'ready' => 'Everything this item needs is approved. The button opens it in the composer, where you schedule it.',
         'waiting' => 'To create the post:',

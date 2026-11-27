@@ -11,6 +11,7 @@ use App\SocialHq\Http\Requests\Plan\WriteItemCopyRequest;
 use App\SocialHq\Knowledge\Keywords\BrandKeywords;
 use App\SocialHq\Plan\Ai\WriteItemCopy;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -23,7 +24,7 @@ class ItemCopyAiController extends Controller
 {
     public function __invoke(WriteItemCopyRequest $request, int $item): JsonResponse
     {
-        $planItem = PlanAccess::item($request, $item);
+        $planItem = PlanAccess::item($request, $item, PlanWork::Copy);
 
         if (($refusal = AiResponses::refusal(AiTask::Write, $request->user(), $planItem->workspace)) !== null) {
             return $refusal;

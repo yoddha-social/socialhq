@@ -23,13 +23,15 @@ use Illuminate\Support\Str;
 
 /**
  * What waits for this person in the current workspace (QA 2026-11-18 P1-1:
- * nobody was told). An approver gets every review: monthly plans, copy,
- * creatives and posts. Anyone working on the plan gets the copy and creatives
- * sent back to them with changes requested: copy of an item they own or
- * whose latest version they wrote, a creative assigned to them (or, with
- * nobody assigned, on an item they own). Approving plans, copy and creatives
- * follows `approvePosts`, the same gate as approving posts, so one check
- * decides all four.
+ * nobody was told). Whoever approves plan work gets monthly plans, copy,
+ * creatives and flagged dates to review; whoever approves posts gets the posts
+ * waiting for approval (roles review S2: each follows its own switch).
+ * Writers get the copy sent back to them and the items they own whose copy
+ * isn't written or sent yet; designers get the creatives sent back to them
+ * and the briefs assigned to them that aren't in review yet (roles review L9).
+ * Changes requested: copy of an item they own or whose latest version they
+ * wrote, a creative assigned to them (or, with nobody assigned, on an item
+ * they own).
  *
  * One list for the inbox page, a count for the sidebar, and the months with
  * something waiting for the plan's month picker.
@@ -40,12 +42,14 @@ final class WaitingForYou
     public const int LIMIT = 50;
 
     /**
-     * @return array{plans: list<array<string, mixed>>, copy: list<array<string, mixed>>, creatives: list<array<string, mixed>>, posts: list<array<string, mixed>>, event_flags: list<array<string, mixed>>, copy_changes: list<array<string, mixed>>, creative_changes: list<array<string, mixed>>}
+     * @return array{plans: list<array<string, mixed>>, copy: list<array<string, mixed>>, creatives: list<array<string, mixed>>, posts: list<array<string, mixed>>, event_flags: list<array<string, mixed>>, copy_changes: list<array<string, mixed>>, creative_changes: list<array<string, mixed>>, assigned_copy: list<array<string, mixed>>, assigned_briefs: list<array<string, mixed>>}
      */
     public static function sections(User $user, Workspace $workspace): array
     {
         $approver = PlanAccess::canApprove($user, $workspace);
-        $worker = PlanAccess::canWork($user, $workspace);
+        $postApprover = self::approvesPosts($user, $workspace);
+        $writer = PlanAccess::canWriteCopy($user, $workspace);
+        $designer = PlanAccess::canWorkOnCreatives($user, $workspace);
 
         return [
             'plans' => $approver ? self::plans($workspace)->with('submitter')->orderBy('month')->limit(self::LIMIT)->get()
@@ -57,7 +61,7 @@ final class WaitingForYou
                 ])->values()->all() : [],
             'copy' => $approver ? self::itemRows(self::copyInReview($workspace)) : [],
             'creatives' => $approver ? self::briefRows(self::briefs($workspace, BriefStage::InReview)) : [],
-            'posts' => $approver ? self::pendingPosts($workspace)->with('socialAccount')->orderBy('scheduled_at')->limit(self::LIMIT)->get()
+            'posts' => $postApprover ? self::pendingPosts($workspace)->with('socialAccount')->orderBy('scheduled_at')->limit(self::LIMIT)->get()
                 ->map(fn (Post $post): array => [
                     'id' => $post->id,
                     'excerpt' => Str::limit(Str::squish((string) $post->content), 120),
@@ -73,8 +77,10 @@ final class WaitingForYou
                     'note' => Str::limit(Str::squish($flag->note), 120),
                     'by' => $flag->user?->name,
                 ])->values()->all() : [],
-            'copy_changes' => $worker ? self::itemRows(self::copyChangesFor($workspace, $user)) : [],
-            'creative_changes' => $worker ? self::briefRows(self::creativeChangesFor($workspace, $user)) : [],
+            'copy_changes' => $writer ? self::itemRows(self::copyChangesFor($workspace, $user)) : [],
+            'creative_changes' => $designer ? self::briefRows(self::creativeChangesFor($workspace, $user)) : [],
+            'assigned_copy' => $writer ? self::itemRows(self::copyToWriteFor($workspace, $user)) : [],
+            'assigned_briefs' => $designer ? self::briefRows(self::briefsToDoFor($workspace, $user)) : [],
         ];
     }
 
@@ -86,13 +92,21 @@ final class WaitingForYou
             $count += self::plans($workspace)->count()
                 + self::copyInReview($workspace)->count()
                 + self::briefs($workspace, BriefStage::InReview)->count()
-                + self::pendingPosts($workspace)->count()
                 + self::eventFlags($workspace)->count();
         }
 
-        if (PlanAccess::canWork($user, $workspace)) {
+        if (self::approvesPosts($user, $workspace)) {
+            $count += self::pendingPosts($workspace)->count();
+        }
+
+        if (PlanAccess::canWriteCopy($user, $workspace)) {
             $count += self::copyChangesFor($workspace, $user)->count()
-                + self::creativeChangesFor($workspace, $user)->count();
+                + self::copyToWriteFor($workspace, $user)->count();
+        }
+
+        if (PlanAccess::canWorkOnCreatives($user, $workspace)) {
+            $count += self::creativeChangesFor($workspace, $user)->count()
+                + self::briefsToDoFor($workspace, $user)->count();
         }
 
         return $count;
@@ -121,9 +135,14 @@ final class WaitingForYou
             $months->push(...$briefMonths(self::briefs($workspace, BriefStage::InReview)));
         }
 
-        if (PlanAccess::canWork($user, $workspace)) {
+        if (PlanAccess::canWriteCopy($user, $workspace)) {
             $months->push(...$itemMonths(self::copyChangesFor($workspace, $user)));
+            $months->push(...$itemMonths(self::copyToWriteFor($workspace, $user)));
+        }
+
+        if (PlanAccess::canWorkOnCreatives($user, $workspace)) {
             $months->push(...$briefMonths(self::creativeChangesFor($workspace, $user)));
+            $months->push(...$briefMonths(self::briefsToDoFor($workspace, $user)));
         }
 
         return $months->filter()->unique()->sort()->values()->all();
@@ -176,6 +195,41 @@ final class WaitingForYou
             ->where(fn (Builder $query) => $query
                 ->where('owner_id', $user->id)
                 ->orWhereHas('latestVersion', fn (Builder $version) => $version->where('created_by', $user->id)));
+    }
+
+    /**
+     * Planned items the person owns whose copy isn't written or sent yet.
+     *
+     * @return Builder<PlanItem>
+     */
+    private static function copyToWriteFor(Workspace $workspace, User $user): Builder
+    {
+        return self::items($workspace)
+            ->where('status', ItemStatus::Planned)
+            ->where('owner_id', $user->id)
+            ->whereIn('copy_status', [CopyStatus::None, CopyStatus::Draft]);
+    }
+
+    /**
+     * Briefs assigned to the person that are still to do or in progress.
+     *
+     * @return Builder<Brief>
+     */
+    private static function briefsToDoFor(Workspace $workspace, User $user): Builder
+    {
+        return Brief::query()
+            ->where('workspace_id', $workspace->id)
+            ->whereIn('stage', [BriefStage::Todo, BriefStage::InProgress])
+            ->where('assignee_id', $user->id)
+            ->whereHas('item', fn (Builder $item) => $item->where('status', ItemStatus::Planned));
+    }
+
+    /**
+     * Whether the person approves posts here ("Approve posts", never an agent).
+     */
+    private static function approvesPosts(User $user, Workspace $workspace): bool
+    {
+        return $user->can('approvePosts', $workspace);
     }
 
     /**

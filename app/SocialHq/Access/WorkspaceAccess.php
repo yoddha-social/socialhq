@@ -150,13 +150,16 @@ final readonly class WorkspaceAccess
                 Permission::PostsPublish,
                 Permission::PostsApprove,
                 Permission::RepurposeManage,
-                Permission::PlanEdit,
+                Permission::PlanManage,
+                Permission::PlanCopy,
+                Permission::PlanCreative,
                 Permission::PlanApprove,
+                Permission::Comment,
                 Permission::AiUse,
             ];
         }
 
-        return [Permission::PostsCreate, Permission::PlanEdit, Permission::AiUse];
+        return [Permission::PostsCreate, Permission::PlanManage, Permission::PlanCopy, Permission::PlanCreative, Permission::Comment, Permission::AiUse];
     }
 
     private static function owner(): self

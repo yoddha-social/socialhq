@@ -36,7 +36,11 @@ final class ItemPage
             'thread' => $item->reviews->map(fn (ItemReview $review): array => self::review($review))->values()->all(),
             'brief' => $item->brief === null ? null : self::brief($item->brief),
             'briefKind' => $item->creative->briefKind()?->value,
-            'team' => BriefTeam::members($workspace)->map(fn (User $member): ?array => self::person($member))->values()->all(),
+            // Who the brief can be assigned to (people whose role works on creatives), and its current assignee.
+            'team' => BriefTeam::members($workspace)
+                ->when($item->brief?->assignee !== null, fn ($team) => $team->push($item->brief->assignee))
+                ->unique('id')
+                ->map(fn (User $member): ?array => self::person($member))->values()->all(),
             'postReady' => CreatePostFromItem::isReady($item),
             'postBlockers' => CreatePostFromItem::blockers($item),
             // Whether an approver may let the post go out without its creative (the format allows it).
@@ -47,7 +51,7 @@ final class ItemPage
             ],
             // The posts made from the item, with where each stands now.
             'itemPosts' => ItemPosts::forItemPage($item, $user, $workspace),
-            'abilities' => PlanAccess::abilities($user, $workspace),
+            'abilities' => [...PlanAccess::abilities($user, $workspace), ...PlanAccess::itemAbilities($user, $item)],
             'aiAvailable' => AiResponses::isUsable(AiTask::Write, $user, $workspace),
             // "Keywords for this post": what the copy writer gets, and the catalogue to change it from.
             'keywords' => KeywordPicker::panel($item->workspace, PostContext::forItem($item), is_array($item->seo_keywords) ? $item->seo_keywords : null),

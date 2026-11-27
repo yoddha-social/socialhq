@@ -11,6 +11,7 @@ export interface PlanPerson {
 export type {
     CopyStatus,
     PlanAbilities,
+    PlanItemPageAbilities,
 } from '@/components/socialhq/plan/types';
 
 export type CreativeKind = 'none' | 'image' | 'carousel' | 'video' | 'document';

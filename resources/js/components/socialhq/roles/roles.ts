@@ -190,7 +190,15 @@ export const roleSummary = (
     }
 
     add(has('posts.approve'), 'approve_posts');
-    add(has('plan.edit'), has('plan.approve') ? 'plans_approve' : 'plans');
+    if (has('plan.manage')) {
+        add(true, 'plan_manage');
+    } else {
+        add(has('plan.copy'), 'plan_copy');
+        add(has('plan.creative'), 'plan_creative');
+    }
+
+    add(has('plan.approve'), 'plan_approve');
+    add(has('comment'), 'comment');
     add(has('ai.use'), 'ai');
     add(has('channels.manage'), 'channels');
     add(has('team.manage'), 'members');

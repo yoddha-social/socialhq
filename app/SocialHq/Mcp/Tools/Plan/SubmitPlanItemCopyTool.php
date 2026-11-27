@@ -8,6 +8,7 @@ use App\Models\Workspace;
 use App\SocialHq\Mcp\Concerns\WorksOnPlans;
 use App\SocialHq\Plan\ItemCopy;
 use App\SocialHq\Plan\PlanItem;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -28,7 +29,7 @@ class SubmitPlanItemCopyTool extends Tool
 
     public function handle(Request $request): Response|ResponseFactory
     {
-        $workspace = $this->planWorkspace($request);
+        $workspace = $this->planWorkspace($request, PlanWork::Copy);
 
         if (! $workspace instanceof Workspace) {
             return $workspace;
@@ -38,6 +39,10 @@ class SubmitPlanItemCopyTool extends Tool
 
         if (! $item instanceof PlanItem) {
             return $item;
+        }
+
+        if (($refusal = $this->refusalOn($request, $item, PlanWork::Copy)) !== null) {
+            return $refusal;
         }
 
         ItemCopy::submit($item, $request->user());

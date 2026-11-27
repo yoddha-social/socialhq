@@ -90,6 +90,8 @@ const props = defineProps<{
     categories: EventCategory[];
     abilities: {
         canWork: boolean;
+        /** "Write copy": flags a date for the approvers. */
+        canWriteCopy: boolean;
         canApprove: boolean;
         canManageBrand: boolean;
         canManageSharedEvents: boolean;
@@ -1061,7 +1063,7 @@ const confirmDelete = (): void => {
                                             abilities.canApprove &&
                                             !event.brand_only
                                         "
-                                        :can-flag="abilities.canWork"
+                                        :can-flag="abilities.canWriteCopy"
                                         :can-resolve-flags="
                                             abilities.canApprove
                                         "
@@ -1206,7 +1208,7 @@ const confirmDelete = (): void => {
         </DialogContent>
     </Dialog>
 
-    <Dialog v-if="abilities.canWork" v-model:open="isFlagOpen">
+    <Dialog v-if="abilities.canWriteCopy" v-model:open="isFlagOpen">
         <DialogContent
             class="sm:max-w-md"
             data-testid="socialhq-event-flag-dialog"

@@ -10,6 +10,7 @@ use App\Models\Media;
 use App\SocialHq\Plan\CreatePostFromItem;
 use App\SocialHq\Plan\ItemPosts;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class ItemPostController extends Controller
 {
     public function store(Request $request, int $item): JsonResponse
     {
-        $draft = CreatePostFromItem::execute(PlanAccess::item($request, $item), $request->user());
+        $draft = CreatePostFromItem::execute(PlanAccess::item($request, $item, PlanWork::Copy), $request->user());
 
         return response()->json([
             'content' => $draft['content'],
@@ -40,7 +41,7 @@ class ItemPostController extends Controller
 
     public function waiveCreative(Request $request, int $item): RedirectResponse
     {
-        CreatePostFromItem::waiveCreative(PlanAccess::item($request, $item, approve: true), $request->user());
+        CreatePostFromItem::waiveCreative(PlanAccess::item($request, $item, PlanWork::Approve), $request->user());
 
         return back();
     }
@@ -53,7 +54,7 @@ class ItemPostController extends Controller
      */
     public function follow(Request $request, int $item): RedirectResponse
     {
-        $found = PlanAccess::item($request, $item);
+        $found = PlanAccess::item($request, $item, PlanWork::Manage);
         $result = ItemPosts::followItem($found, $request->user());
         $day = $found->scheduled_on->copy()->locale(app()->getLocale())->isoFormat('ddd D MMM');
 
@@ -74,7 +75,7 @@ class ItemPostController extends Controller
 
     public function requireCreative(Request $request, int $item): RedirectResponse
     {
-        CreatePostFromItem::waiveCreative(PlanAccess::item($request, $item, approve: true), $request->user(), waive: false);
+        CreatePostFromItem::waiveCreative(PlanAccess::item($request, $item, PlanWork::Approve), $request->user(), waive: false);
 
         return back();
     }

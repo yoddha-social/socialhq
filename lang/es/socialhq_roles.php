@@ -8,6 +8,7 @@ return [
     'groups' => [
         'posts' => 'Posts and calendar',
         'plan' => 'Planning',
+        'comments' => 'Comments',
         'content' => 'Brand and AI',
         'workspace' => 'Workspace',
         'integrations' => 'Integrations',
@@ -17,7 +18,7 @@ return [
         'posts' => [
             'create' => [
                 'label' => 'Write posts',
-                'hint' => 'Create, edit and duplicate posts, add notes, and delete their own posts. Also ideas, templates, labels and signatures.',
+                'hint' => 'Create, edit and duplicate posts, and delete their own posts. Also ideas, templates, labels and signatures.',
             ],
             'publish' => [
                 'label' => 'Publish without approval',
@@ -35,14 +36,26 @@ return [
             ],
         ],
         'plan' => [
-            'edit' => [
-                'label' => 'Work on plans',
-                'hint' => 'Monthly plans, copy, briefs and creatives, the production board and the events list.',
+            'manage' => [
+                'label' => 'Manage the plan',
+                'hint' => 'Add, move and delete plan items, draft the month with AI, set goals, send the plan for review, and assign items and briefs. Copy and creatives on every item.',
+            ],
+            'copy' => [
+                'label' => 'Write copy',
+                'hint' => 'Write and send for review the copy of the items they own, and flag event dates. On every item with “Manage the plan”.',
+            ],
+            'creative' => [
+                'label' => 'Work on creatives',
+                'hint' => 'Fill in the briefs assigned to them, upload the finished files, send them for review and move their cards on the production board. On every brief with “Manage the plan”.',
             ],
             'approve' => [
-                'label' => 'Approve plans',
+                'label' => 'Approve plan work',
                 'hint' => 'Approve a plan, copy, a final creative or an event date.',
             ],
+        ],
+        'comment' => [
+            'label' => 'Comment',
+            'hint' => 'Write notes on posts and comments on plan items. Everyone in the workspace reads them.',
         ],
         'brand' => [
             'edit' => [
@@ -53,7 +66,7 @@ return [
         'ai' => [
             'use' => [
                 'label' => 'Use AI',
-                'hint' => 'Write captions, copy and briefs with AI, and generate images. Uses the company’s AI budget.',
+                'hint' => 'Write captions, copy and briefs with AI. Uses the company’s AI budget.',
             ],
         ],
         'channels' => [
@@ -71,7 +84,7 @@ return [
         'workspace' => [
             'settings' => [
                 'label' => 'Workspace settings',
-                'hint' => 'Name, logo, time zone and the workspace’s defaults.',
+                'hint' => 'The workspace’s name and logo.',
             ],
         ],
         'api_keys' => [
@@ -89,13 +102,24 @@ return [
     ],
     'built_in' => [
         'admin' => 'Runs the workspace: members, channels, settings and every post.',
-        'manager' => 'Leads the content: publishes directly and approves posts and plans.',
-        'editor' => 'Writes posts, copy and plans. Posts wait for approval.',
-        'designer' => 'Works on briefs and creatives in the plan. No posts.',
-        'viewer' => 'Sees the calendar and posts. Changes nothing.',
+        'manager' => 'Leads the content: plans and assigns the month, publishes directly, approves posts and plan work, and manages channels.',
+        'editor' => 'Writes the copy of the items they own, and posts that wait for approval.',
+        'designer' => 'Works on the briefs assigned to them: fills them in, uploads the finished files, moves their cards. No posts.',
+        'viewer' => 'Sees everything in the workspace, the plan included, and comments. Changes nothing.',
     ],
     'denied' => [
-        'ai' => 'Your role in this workspace can’t use AI. Ask the owner or an admin.',
+        'ai' => 'Your role in this workspace can’t use AI. Ask the account owner or someone who manages members.',
+        // What a refused planning action says (PlanAccess::refusal()).
+        'plan' => [
+            'view' => 'You’re not a member of this workspace.',
+            'manage' => 'Your role can’t change the plan. Someone who manages the plan can, or the account owner can change your role.',
+            'copy' => 'You can write copy only on the items you own. Someone who manages the plan can assign this item to you.',
+            'creative' => 'You can work only on the briefs assigned to you. Someone who manages the plan can assign this brief to you.',
+            'approve' => 'Your role can’t approve plan work. Someone who approves plan work can.',
+            'comment' => 'Your role can’t comment. The account owner or someone who manages members can change your role.',
+        ],
+        // A refused action that has no message of its own (bootstrap/app.php).
+        'action' => 'Your role in this workspace doesn’t allow this. The account owner or someone who manages members can change your role.',
     ],
     'errors' => [
         'owner_only' => 'Only the account owner changes roles.',
@@ -199,13 +223,16 @@ return [
         ],
         'summary' => [
             'title' => 'In short',
-            'see' => 'See the calendar, posts and brand knowledge',
+            'see' => 'See everything in the workspace, the plan included',
             'publish' => 'Publish posts directly',
             'write_reviewed' => 'Write posts, which wait for approval',
             'write' => 'Write posts',
             'approve_posts' => 'Approve posts',
-            'plans_approve' => 'Work on and approve plans',
-            'plans' => 'Work on plans',
+            'plan_manage' => 'Manage the plan, copy and creatives',
+            'plan_copy' => 'Write the copy of their own items',
+            'plan_creative' => 'Work on the briefs assigned to them',
+            'plan_approve' => 'Approve plan work',
+            'comment' => 'Comment on posts and plan items',
             'ai' => 'Use AI',
             'channels' => 'Connect channels',
             'members' => 'Manage members',

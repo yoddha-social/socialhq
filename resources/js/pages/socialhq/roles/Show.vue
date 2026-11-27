@@ -12,6 +12,7 @@ import {
     IconInfoCircle,
     IconLink,
     IconLock,
+    IconMessage,
     IconTrash,
     IconX,
 } from '@tabler/icons-vue';
@@ -57,6 +58,7 @@ const people = computed(() => role.value.people ?? []);
 const groupIcons: Record<string, unknown> = {
     posts: IconCalendarEvent,
     plan: IconCalendarStats,
+    comments: IconMessage,
     content: IconBook,
     workspace: IconBuilding,
     integrations: IconCode,

@@ -492,6 +492,13 @@ const askDelete = async (): Promise<void> => {
         await deleteItem(url, { posts: choice })().catch(() => undefined);
     }
 };
+// Roles review L9: an item's owner writes its copy, so only people whose role
+// writes copy are offered, plus whoever owns it now.
+const ownerChoices = computed(() =>
+    props.owners.filter(
+        (owner) => owner.can_own !== false || owner.id === form.owner_id,
+    ),
+);
 </script>
 
 <template>
@@ -802,7 +809,7 @@ const askDelete = async (): Promise<void> => {
                                         $t('socialhq_plan.sheet.nobody')
                                     }}</NativeSelectOption>
                                     <NativeSelectOption
-                                        v-for="owner in owners"
+                                        v-for="owner in ownerChoices"
                                         :key="owner.id"
                                         :value="owner.id"
                                     >

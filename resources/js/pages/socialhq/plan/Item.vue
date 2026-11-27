@@ -15,8 +15,8 @@ import type {
     CopyVersion,
     CreativeWaiver,
     ItemPost,
-    PlanAbilities,
     PlanItemDetail,
+    PlanItemPageAbilities,
     PlanPerson,
     PostBlocker,
     ReviewEntry,
@@ -40,7 +40,7 @@ const props = defineProps<{
     /** Whether an approver may let the post go out without its creative (the format allows it). */
     textOnlyAllowed: boolean;
     itemPosts: ItemPost[];
-    abilities: PlanAbilities;
+    abilities: PlanItemPageAbilities;
     aiAvailable: boolean;
     /** "Keywords for this post"; null when the brand has no SEO keywords. */
     keywords: KeywordPanel | null;
@@ -88,7 +88,7 @@ const useVersion = (version: CopyVersion): void => {
                     />
                     <VersionHistory
                         :versions="versions"
-                        :can-edit="abilities.canWork"
+                        :can-edit="abilities.canEditCopy"
                         @use="useVersion"
                     />
                     <BriefPanel
@@ -122,7 +122,7 @@ const useVersion = (version: CopyVersion): void => {
                     <ReviewThread
                         :item-id="item.id"
                         :entries="thread"
-                        :can-comment="abilities.canWork"
+                        :can-comment="abilities.canComment"
                         :has-copy="versions.length > 0"
                         :has-brief="brief !== null"
                     />

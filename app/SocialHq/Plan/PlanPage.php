@@ -38,6 +38,8 @@ final class PlanPage
         $aiAvailable = AiRouter::isAvailable(AiTask::Structured) && AiAccess::allows($user, $workspace);
         $movesNeedApproval = ItemPosts::movesNeedApproval($workspace, $user);
 
+        $owners = PlanOptions::owners($workspace)->pluck('id')->all();
+
         return [
             'month' => PlanMonth::key($month),
             // Months with a plan, copy or creative waiting for this person, marked in the month picker.
@@ -64,15 +66,18 @@ final class PlanPage
                 ->all(),
             // Not 'channels': that name is the sidebar's shared prop.
             'planChannels' => $channels->map(fn (SocialAccount $channel): array => self::channel($channel))->all(),
-            'owners' => PlanOptions::owners($workspace)->map(fn (User $person): array => [
+            // Everyone, so cards name an owner who can't own items any more;
+            // the owner picker offers only those who write copy (can_own).
+            'owners' => PlanOptions::people($workspace)->map(fn (User $person): array => [
                 'id' => $person->id,
                 'name' => $person->name,
                 'photo_url' => $person->photo_url,
+                'can_own' => in_array($person->id, $owners, true),
             ])->all(),
             'pillars' => PlanOptions::pillars($profile),
             'cadence' => PlanOptions::cadence($profile, $channels),
             'creatives' => array_map(fn (CreativeKind $kind): string => $kind->value, CreativeKind::cases()),
-            'abilities' => [...$abilities, 'canGenerate' => $abilities['canWork'] && $aiAvailable],
+            'abilities' => [...$abilities, 'canGenerate' => $abilities['canManage'] && $aiAvailable],
             'ai' => ['available' => $aiAvailable, 'hourlyLimit' => PlanGenerationController::HOURLY_LIMIT],
             // Posting times are written in the main audience zone and shown in the viewer's too.
             'audience' => [

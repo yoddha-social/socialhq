@@ -56,6 +56,8 @@ const page = usePage();
 const currentWorkspace = computed(() => page.props.auth.currentWorkspace);
 
 const {
+    canApprove,
+    canApprovePlanWork,
     canCreatePost,
     canWorkOnPlans,
     canManageRepurposes,
@@ -97,18 +99,17 @@ const mainNavItems = computed<NavItem[]>(() => [
         count: scheduledPostsCount.value,
         countTestId: 'sidebar-publish-count',
     },
-    // Social HQ: the plan for roles that work on it ("Work on plans").
-    ...(canWorkOnPlans.value
-        ? [
-              {
-                  title: trans('socialhq_plan.nav'),
-                  href: planShow.url(),
-                  icon: IconCalendarStats,
-                  activePattern: '/socialhq/plan',
-              },
-          ]
-        : []),
-    ...(canCreatePost.value || canWorkOnPlans.value
+    // Social HQ: every member reads the plan; their role decides what they change.
+    {
+        title: trans('socialhq_plan.nav'),
+        href: planShow.url(),
+        icon: IconCalendarStats,
+        activePattern: '/socialhq/plan',
+    },
+    ...(canCreatePost.value ||
+    canWorkOnPlans.value ||
+    canApprove.value ||
+    canApprovePlanWork.value
         ? [
               // Social HQ: reviews and change requests waiting for this person.
               {

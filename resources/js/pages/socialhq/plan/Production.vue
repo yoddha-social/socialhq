@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useHttp } from '@inertiajs/vue3';
+import { Head, Link, router, useHttp, usePage } from '@inertiajs/vue3';
 import { IconLayoutKanban, IconUser } from '@tabler/icons-vue';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -41,6 +41,7 @@ const props = defineProps<{
 }>();
 
 /** The board as shown: the server's cards with moves applied while they save. */
+const page = usePage();
 const board = ref<BoardCardData[]>([...props.cards]);
 
 watch(
@@ -87,6 +88,15 @@ const applyMove = async (
     index: number,
 ): Promise<void> => {
     if (moving.value) {
+        return;
+    }
+
+    const card = board.value.find((item) => item.id === briefId);
+
+    // Roles review S1: other moves are creative work, on the viewer's own cards unless they manage the plan.
+    if (!needsApprover(from, to) && card && !mayWorkOn(card)) {
+        toast.error(trans('socialhq_roles.denied.plan.creative'));
+
         return;
     }
 
@@ -160,12 +170,20 @@ const { preview, registerCard, registerColumn } = useProductionBoard({
     },
 });
 
-/** Where this viewer may move a card: approvers anywhere, others around the decided stages. */
+/** Whether this viewer does creative work on the card: its assignee, or someone who manages the plan. */
+const mayWorkOn = (card: BoardCardData): boolean =>
+    props.abilities.canManage ||
+    (props.abilities.canWorkOnCreatives &&
+        card.assignee?.id === page.props.auth.user.id);
+
+/** Where this viewer may move a card: approvers into and out of review decisions, its worker around them. */
 const targetsOf = (card: BoardCardData): BriefStage[] =>
     props.stages.filter(
         (stage) =>
             stage !== card.stage &&
-            (props.abilities.canApprove || !needsApprover(card.stage, stage)),
+            (needsApprover(card.stage, stage)
+                ? props.abilities.canApprove
+                : mayWorkOn(card)),
     );
 
 /** Whether this viewer may drop a card from `from` into a column: anyone may reorder a column; only approvers make the moves needsApprover lists. */
@@ -442,6 +460,9 @@ const monthLabel = (month: string): string =>
                                 v-else
                                 :card="row.card"
                                 :targets="targetsOf(row.card)"
+                                :movable="
+                                    mayWorkOn(row.card) || abilities.canApprove
+                                "
                                 :dragging="preview?.briefId === row.card.id"
                                 :highlighted="highlight === row.card.id"
                                 :register="registerCard"

@@ -28,8 +28,8 @@ test('the current workspace shares the access flags of the current user', functi
 })->with([
     'owner' => ['owner', ['is_owner' => true, 'is_admin' => true, 'requires_approval' => false, 'permissions' => Permission::all()]],
     'admin' => ['admin', ['is_owner' => false, 'is_admin' => true, 'requires_approval' => false, 'permissions' => Permission::all()]],
-    'member' => ['member', ['is_owner' => false, 'is_admin' => false, 'requires_approval' => false, 'permissions' => ['posts.create', 'posts.publish', 'posts.approve', 'repurpose.manage', 'plan.edit', 'plan.approve', 'ai.use']]],
-    'needs approval' => ['approval', ['is_owner' => false, 'is_admin' => false, 'requires_approval' => true, 'permissions' => ['posts.create', 'plan.edit', 'ai.use']]],
+    'member' => ['member', ['is_owner' => false, 'is_admin' => false, 'requires_approval' => false, 'permissions' => ['posts.create', 'posts.publish', 'posts.approve', 'repurpose.manage', 'plan.manage', 'plan.copy', 'plan.creative', 'plan.approve', 'comment', 'ai.use']]],
+    'needs approval' => ['approval', ['is_owner' => false, 'is_admin' => false, 'requires_approval' => true, 'permissions' => ['posts.create', 'plan.manage', 'plan.copy', 'plan.creative', 'comment', 'ai.use']]],
 ]);
 
 test('the current workspace shares the role of the current user and what it grants', function () {
@@ -43,7 +43,7 @@ test('the current workspace shares the role of the current user and what it gran
         ->get(route('app.calendar'))
         ->assertInertia(fn ($page) => $page
             ->where('auth.currentWorkspace.role', ['id' => $role->id, 'key' => 'designer', 'name' => 'Designer'])
-            ->where('auth.currentWorkspace.permissions', [Permission::PlanEdit, Permission::AiUse])
+            ->where('auth.currentWorkspace.permissions', [Permission::PlanCreative, Permission::Comment, Permission::AiUse])
             ->where('auth.currentWorkspace.is_admin', false)
             ->where('auth.currentWorkspace.requires_approval', true));
 });

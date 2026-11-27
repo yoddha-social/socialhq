@@ -10,6 +10,8 @@ use App\Models\Workspace;
 use App\SocialHq\Plan\ItemPage;
 use App\SocialHq\Plan\ItemStatus;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
+use App\SocialHq\Plan\PlanOptions;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\ReviewKind;
 use Illuminate\Support\Carbon;
@@ -92,7 +94,7 @@ final class ProductionBoard
      */
     public static function approverNames(Workspace $workspace): array
     {
-        return BriefTeam::members($workspace)
+        return PlanOptions::people($workspace)
             ->filter(fn (User $member): bool => PlanAccess::canApprove($member, $workspace))
             ->map(fn (User $member): string => (string) $member->name)
             ->values()
@@ -161,6 +163,11 @@ final class ProductionBoard
     private static function assertMayMove(Brief $brief, User $user, BriefStage $from, BriefStage $to): void
     {
         $approversOnly = in_array($from, self::DECIDED, true) || in_array($to, self::DECIDED, true) || $from === BriefStage::InReview;
+
+        // Every other move is creative work on this brief: its assignee's, or a plan manager's.
+        if (! $approversOnly && ! PlanAccess::mayWorkOnCreativeOf($user, $brief->loadMissing('item')->item)) {
+            throw new HttpException(Response::HTTP_FORBIDDEN, PlanAccess::refusal(PlanWork::Creative));
+        }
 
         if ($approversOnly && ! PlanAccess::canApprove($user, $brief->workspace)) {
             throw new HttpException(Response::HTTP_FORBIDDEN, __('socialhq_production.board.errors.approvers_only', [

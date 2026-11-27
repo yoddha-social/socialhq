@@ -9,6 +9,7 @@ use App\SocialHq\Http\Requests\Plan\StoreItemCommentRequest;
 use App\SocialHq\Plan\ItemReview;
 use App\SocialHq\Plan\ItemVersion;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Plan\ReviewKind;
 use Illuminate\Http\RedirectResponse;
 
@@ -20,7 +21,7 @@ class ItemCommentController extends Controller
 {
     public function store(StoreItemCommentRequest $request, int $item): RedirectResponse
     {
-        $planItem = PlanAccess::item($request, $item);
+        $planItem = PlanAccess::item($request, $item, PlanWork::Comment);
         $about = $request->validated('about');
         $brief = $about === 'creative' ? $planItem->brief : null;
 

@@ -54,7 +54,7 @@ test('every company gets the five built-in roles once', function () {
 
     expect($roles->map(fn (Role $role): string => $role->key->value)->all())->toBe(['admin', 'manager', 'editor', 'designer', 'viewer'])
         ->and($roles->firstWhere('key', BuiltInRole::Admin)->grantedPermissions())->toBe(Permission::all())
-        ->and($roles->firstWhere('key', BuiltInRole::Viewer)->grantedPermissions())->toBe([]);
+        ->and($roles->firstWhere('key', BuiltInRole::Viewer)->grantedPermissions())->toBe([Permission::Comment]);
 });
 
 test('the owner creates a custom role', function () {
@@ -62,7 +62,7 @@ test('the owner creates a custom role', function () {
         ->post(route('socialhq.roles.store'), [
             'name' => '  Video   producer ',
             'description' => 'Makes the reels.',
-            'permissions' => [Permission::AiUse, Permission::PlanEdit],
+            'permissions' => [Permission::AiUse, Permission::PlanCopy],
         ])
         ->assertRedirect()
         ->assertSessionHasNoErrors()
@@ -73,7 +73,7 @@ test('the owner creates a custom role', function () {
     expect($role->name)->toBe('Video producer')
         ->and($role->description)->toBe('Makes the reels.')
         // Stored in catalog order, whatever order they were sent in.
-        ->and($role->permissions)->toBe([Permission::PlanEdit, Permission::AiUse]);
+        ->and($role->permissions)->toBe([Permission::PlanCopy, Permission::AiUse]);
 });
 
 test('only the owner changes roles', function () {
@@ -144,11 +144,14 @@ test('a permission set must hold what each permission needs', function () {
         ->post(route('socialhq.roles.store'), ['name' => 'Approver', 'permissions' => [Permission::PostsApprove, Permission::PostsCreate]])
         ->assertSessionHasErrors(['permissions' => '“Approve posts” needs “Publish without approval”. Turn on both, or neither.']);
 
+    expect(Role::query()->forAccount($this->workspace->account_id)->whereNull('key')->exists())->toBeFalse();
+
+    // Roles review L10: approving plan work needs no editing rights, since everyone reads the plan.
     $this->actingAs($this->owner)
         ->post(route('socialhq.roles.store'), ['name' => 'Approver', 'permissions' => [Permission::PlanApprove]])
-        ->assertSessionHasErrors(['permissions' => '“Approve plans” needs “Work on plans”. Turn on both, or neither.']);
+        ->assertSessionHasNoErrors();
 
-    expect(Role::query()->forAccount($this->workspace->account_id)->whereNull('key')->exists())->toBeFalse();
+    expect(Role::query()->where('name', 'Approver')->sole()->grantedPermissions())->toBe([Permission::PlanApprove]);
 });
 
 test('unknown, repeated or missing permissions are refused', function (mixed $permissions, string $field) {
@@ -178,7 +181,7 @@ test('changing a role reaches everyone who has it at once', function () {
     expect($member->canPublishDirectlyIn($this->workspace))->toBeTrue();
 
     $this->actingAs($this->owner)
-        ->put(route('socialhq.roles.update', $manager), ['permissions' => [Permission::PostsCreate, Permission::PlanEdit, Permission::TeamManage]])
+        ->put(route('socialhq.roles.update', $manager), ['permissions' => [Permission::PostsCreate, Permission::PlanCopy, Permission::TeamManage]])
         ->assertSessionHasNoErrors()
         ->assertSessionHas('flash.banner', 'Role saved. 1 person has the new access now.');
 
@@ -224,7 +227,7 @@ test('a changed built-in role shows its defaults, and saving them resets it', fu
     $designer = rolesTestRole($this->workspace, BuiltInRole::Designer);
 
     $this->actingAs($this->owner)
-        ->put(route('socialhq.roles.update', $designer), ['permissions' => [Permission::PlanEdit]])
+        ->put(route('socialhq.roles.update', $designer), ['permissions' => [Permission::PlanCopy]])
         ->assertSessionHasNoErrors();
 
     expect($designer->fresh()->isChangedFromDefault())->toBeTrue();

@@ -923,9 +923,9 @@ return [
     'inbox' => [
         'nav' => 'Waiting for you',
         'title' => 'Waiting for you',
-        'intro' => 'Reviews to do, and work sent back to you with changes requested, in this workspace.',
+        'intro' => 'Reviews to do, work assigned to you, and work sent back to you with changes requested, in this workspace.',
         'empty_title' => 'Nothing is waiting for you',
-        'empty_description' => 'When a plan, copy, creative or post needs your review, or your work comes back with changes, it shows here.',
+        'empty_description' => 'When a plan, copy, creative or post needs your review, work is assigned to you, or your work comes back with changes, it shows here.',
         'sections' => [
             'plans' => 'Monthly plans to review',
             'copy' => 'Copy to review',
@@ -934,6 +934,8 @@ return [
             'event_flags' => 'Dates the team flagged',
             'copy_changes' => 'Copy sent back to you',
             'creative_changes' => 'Creatives sent back to you',
+            'assigned_copy' => 'Copy to write for your items',
+            'assigned_briefs' => 'Briefs assigned to you',
         ],
         'sent_by' => 'Sent by :name on :date',
         'round' => 'round :round',

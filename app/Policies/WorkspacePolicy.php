@@ -156,16 +156,12 @@ class WorkspacePolicy
         return WorkspaceAccess::of($user, $workspace)->allows($permission);
     }
 
+    /**
+     * The owner, or a member: from the same remembered read as every other
+     * ability (WorkspaceAccess), instead of two queries per check.
+     */
     private function canAccess(User $user, Workspace $workspace): bool
     {
-        if ($workspace->account_id !== $user->account_id) {
-            return false;
-        }
-
-        if ($user->isAccountOwner()) {
-            return true;
-        }
-
-        return $workspace->members()->where('user_id', $user->id)->exists();
+        return WorkspaceAccess::of($user, $workspace)->isMember;
     }
 }

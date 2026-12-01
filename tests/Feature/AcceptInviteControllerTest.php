@@ -187,8 +187,10 @@ test('accept invite assigns the exact access from the invite', function (string 
 
     $pivot = $this->workspace->members()->where('user_id', $user->id)->first()->pivot;
 
+    // Social HQ (roles audit BE-8, R-29): an invite without a role joins as the built-in role its
+    // flags match, Admin or Editor, so a TryPost "member who publishes directly" needs approval.
     expect(['is_admin' => (bool) $pivot->is_admin, 'requires_approval' => (bool) $pivot->requires_approval])
-        ->toBe(membershipPivot($access));
+        ->toBe(['is_admin' => $access === 'admin', 'requires_approval' => $access !== 'admin']);
 })->with(['admin', 'member', 'approval']);
 
 test('accept invite fails for wrong email', function () {

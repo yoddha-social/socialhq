@@ -350,7 +350,9 @@ test('removing admin access revokes the member api keys', function () {
         ->put(route('app.members.update', $member), ['is_admin' => '0', 'requires_approval' => '0'])
         ->assertRedirect();
 
-    expect(inviteControllerMemberFlags($this->workspace, $member))->toBe(['is_admin' => false, 'requires_approval' => false])
+    // Social HQ (roles audit R-29): TryPost's "member" flags pick Editor, who needs approval, whatever
+    // SOCIALHQ_MEMBERS_ALWAYS_REVIEWED says.
+    expect(inviteControllerMemberFlags($this->workspace, $member))->toBe(['is_admin' => false, 'requires_approval' => true])
         ->and($token->fresh()->revoked)->toBeTrue();
 });
 

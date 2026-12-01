@@ -7,6 +7,7 @@ namespace App\SocialHq\Production;
 use App\Enums\Media\Type as MediaType;
 use App\Models\User;
 use App\Models\Workspace;
+use App\SocialHq\Access\Permission;
 use App\SocialHq\Plan\ItemPage;
 use App\SocialHq\Plan\ItemStatus;
 use App\SocialHq\Plan\PlanAccess;
@@ -94,8 +95,8 @@ final class ProductionBoard
      */
     public static function approverNames(Workspace $workspace): array
     {
-        return PlanOptions::people($workspace)
-            ->filter(fn (User $member): bool => PlanAccess::canApprove($member, $workspace))
+        // One read of the company's roles for the whole team (roles audit R-28), not one per person.
+        return PlanOptions::holding($workspace, Permission::PlanApprove)
             ->map(fn (User $member): string => (string) $member->name)
             ->values()
             ->all();

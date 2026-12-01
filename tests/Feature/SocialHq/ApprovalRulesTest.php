@@ -162,18 +162,23 @@ test('the migration flags existing members and pending invites who are not admin
         ->and((bool) $pivot($admin)->requires_approval)->toBeFalse();
 });
 
-test('with the rules off, TryPost\'s own behaviour is back', function () {
-    config([
-        'socialhq.approvals.members_always_reviewed' => false,
-        'socialhq.approvals.agent_posts_reviewed' => false,
-    ]);
-    $member = workspaceMember($this->workspace, 'member');
+test('with agent posts not reviewed, an agent schedules as its person would', function () {
+    config(['socialhq.approvals.agent_posts_reviewed' => false]);
     $agent = actingAsAgent($this->owner);
     $this->actingAs($agent, 'api');
 
-    expect(CreatePosts::execute($this->workspace, $member, socialHqScheduledPost($this->channel))->sole()->status)->toBe(PostStatus::Scheduled)
-        ->and(CreatePosts::execute($this->workspace, $agent, socialHqScheduledPost($this->channel))->sole()->status)->toBe(PostStatus::Scheduled)
+    expect(CreatePosts::execute($this->workspace, $agent, socialHqScheduledPost($this->channel))->sole()->status)->toBe(PostStatus::Scheduled)
         ->and(ApprovalRules::actsAsAgent($agent))->toBeFalse();
+});
+
+test('members_always_reviewed no longer decides who publishes: each role does (roles audit R-29)', function () {
+    config(['socialhq.approvals.members_always_reviewed' => false]);
+    $withoutRole = workspaceMemberWithoutRole($this->workspace, 'member');
+    $manager = memberWithRole($this->workspace, 'manager');
+
+    expect(CreatePosts::execute($this->workspace, $withoutRole, socialHqScheduledPost($this->channel))->sole()->status)->toBe(PostStatus::PendingApproval)
+        ->and(CreatePosts::execute($this->workspace, $manager, socialHqScheduledPost($this->channel))->sole()->status)->toBe(PostStatus::Scheduled)
+        ->and($withoutRole->can('approvePosts', $this->workspace))->toBeFalse();
 });
 
 test('web sessions, jobs and other users are never treated as agents', function () {
@@ -188,8 +193,8 @@ test('web sessions, jobs and other users are never treated as agents', function 
         ->and(ApprovalRules::actsAsAgent($agent))->toBeTrue();
 });
 
-test('pages tell the frontend whether members are always reviewed', function () {
+test('pages no longer tell the frontend about members_always_reviewed, which decides nothing now', function () {
     $this->actingAs($this->owner)
         ->get(route('app.members'))
-        ->assertInertia(fn ($page) => $page->where('socialhq.approvals.membersAlwaysReviewed', true));
+        ->assertInertia(fn ($page) => $page->missing('socialhq.approvals'));
 });

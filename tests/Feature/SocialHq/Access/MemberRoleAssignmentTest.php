@@ -35,7 +35,7 @@ beforeEach(function () {
 
 function memberRolesTestMember(Workspace $workspace, Role $role): User
 {
-    $member = workspaceMember($workspace, 'approval');
+    $member = workspaceMemberWithoutRole($workspace, 'approval');
     Roles::assign($workspace, $member->id, $role);
 
     return $member->fresh();
@@ -58,7 +58,8 @@ test('the owner gives a member a role', function () {
         ->and($member->fresh()->can('approvePosts', $this->workspace))->toBeTrue();
 });
 
-test('TryPost’s access flags still pick the matching built-in role', function (array $flags, string $expected) {
+test('TryPost’s access flags still pick the matching built-in role, whatever members_always_reviewed says', function (array $flags, string $expected) {
+    // Roles audit R-29: the setting no longer decides anything after the upgrade.
     config(['socialhq.approvals.members_always_reviewed' => false]);
     $member = memberRolesTestMember($this->workspace, $this->roles['viewer']);
 
@@ -69,7 +70,7 @@ test('TryPost’s access flags still pick the matching built-in role', function 
     expect(memberRolesTestRoleId($this->workspace, $member))->toBe($this->roles[$expected]->id);
 })->with([
     'admin' => [['is_admin' => true, 'requires_approval' => false], 'admin'],
-    'publishes directly' => [['is_admin' => false, 'requires_approval' => false], 'manager'],
+    'publishes directly' => [['is_admin' => false, 'requires_approval' => false], 'editor'],
     'needs approval' => [['is_admin' => false, 'requires_approval' => true], 'editor'],
 ]);
 

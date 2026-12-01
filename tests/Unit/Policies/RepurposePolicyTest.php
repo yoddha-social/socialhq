@@ -18,11 +18,9 @@ beforeEach(function () {
     ]);
     $this->owner->update(['current_workspace_id' => $this->workspace->id]);
 
-    $this->member = User::factory()->create(['account_id' => $this->account->id, 'current_workspace_id' => $this->workspace->id]);
-    $this->requester = User::factory()->create(['account_id' => $this->account->id, 'current_workspace_id' => $this->workspace->id]);
-
-    $this->workspace->members()->attach($this->member->id, membershipPivot('member'));
-    $this->workspace->members()->attach($this->requester->id, membershipPivot('approval'));
+    // Social HQ: the roles TryPost's flags held before roles (a membership without one is an Editor).
+    $this->member = workspaceMember($this->workspace, 'member');
+    $this->requester = workspaceMember($this->workspace, 'approval');
 
     $this->repurpose = Repurpose::factory()->create(['workspace_id' => $this->workspace->id]);
 });

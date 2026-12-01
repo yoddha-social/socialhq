@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\SocialHq\Access;
 
 use App\Actions\AccessToken\RevokeWorkspaceApiKeys;
+use App\Models\Invite;
 use App\Models\Workspace;
-use App\SocialHq\Approval\ApprovalRules;
+use App\SocialHq\Automations\AutomationAccess;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -88,15 +89,29 @@ final class Roles
 
     /**
      * The built-in role matching TryPost's membership flags, for callers that
-     * still speak in flags (the "Edit access" dialog, access requests).
+     * still speak in flags (the "Edit access" dialog, access requests, invites
+     * from before roles): Admin for an admin, Editor for anyone else, as the
+     * upgrade gave them. SOCIALHQ_MEMBERS_ALWAYS_REVIEWED no longer decides it
+     * (roles audit 2026-12-01, R-29); `$requiresApproval` is kept for callers.
      */
-    public static function forFlags(string $accountId, bool $isAdmin, bool $requiresApproval): Role
+    public static function forFlags(string $accountId, bool $isAdmin, bool $requiresApproval = true): Role
     {
-        return self::builtIn($accountId, match (true) {
-            $isAdmin => BuiltInRole::Admin,
-            ApprovalRules::memberPublishesDirectly($requiresApproval) => BuiltInRole::Manager,
-            default => BuiltInRole::Editor,
-        });
+        return self::builtIn($accountId, $isAdmin ? BuiltInRole::Admin : BuiltInRole::Editor);
+    }
+
+    /**
+     * The role a pending invite joins with, and that decides who may change or
+     * cancel it: its role, the built-in role its flags match when it has none
+     * (BE-8), or Viewer when its role isn't one of this company's (fail closed).
+     */
+    public static function forInvite(Invite $invite, string $accountId): Role
+    {
+        if ($invite->shq_role_id === null) {
+            return self::forFlags($accountId, (bool) $invite->is_admin, (bool) $invite->requires_approval);
+        }
+
+        return Role::query()->forAccount($accountId)->find($invite->shq_role_id)
+            ?? self::builtIn($accountId, BuiltInRole::Viewer);
     }
 
     /**
@@ -142,6 +157,7 @@ final class Roles
                 ->where('workspace_id', $workspace->id)
                 ->where('user_id', $userId)
                 ->update([...self::membershipColumns($current), 'updated_at' => now()]);
+            WorkspaceAccess::forget();
 
             if (! $current->grants(Permission::ApiKeysManage)) {
                 RevokeWorkspaceApiKeys::forUserOnWorkspace($userId, $workspace);

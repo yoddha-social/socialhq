@@ -174,11 +174,13 @@ class WorkspaceInviteController extends Controller
     }
 
     /**
-     * Social HQ: the role a pending invite carries, null for one from before roles.
+     * Social HQ: the role a pending invite joins with; one from before roles
+     * counts as the built-in role its flags match, so only someone who could
+     * give that role changes or cancels it (roles audit 2026-12-01, BE-8).
      */
     private function inviteRole(Invite $invite): ?Role
     {
-        return $invite->shq_role_id === null ? null : Role::query()->find($invite->shq_role_id);
+        return Roles::forInvite($invite, $invite->account_id);
     }
 
     /**

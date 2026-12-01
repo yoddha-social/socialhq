@@ -7,7 +7,6 @@ namespace App\Http\Requests\App\Invite\Concerns;
 use App\Models\Workspace;
 use App\SocialHq\Access\Role;
 use App\SocialHq\Access\Roles;
-use App\SocialHq\Approval\ApprovalRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
@@ -47,7 +46,8 @@ trait ValidatesMemberAccess
     }
 
     /**
-     * The flags TryPost's dialogs send: an admin never needs approval.
+     * The flags TryPost's dialogs send: an admin never needs approval, and
+     * anyone else maps to Editor, who does (Roles::forFlags).
      *
      * @return array{is_admin: bool, requires_approval: bool}
      */
@@ -57,7 +57,7 @@ trait ValidatesMemberAccess
 
         return [
             'is_admin' => $isAdmin,
-            'requires_approval' => ! $isAdmin && ($this->boolean('requires_approval') || ApprovalRules::membersAlwaysReviewed()),
+            'requires_approval' => ! $isAdmin,
         ];
     }
 

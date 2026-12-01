@@ -9,11 +9,13 @@ use Laravel\Passport\AccessToken;
 
 /**
  * Social HQ's stricter approval rules. Whether a person publishes directly
- * is their role's "Publish without approval" (App\SocialHq\Access):
+ * is their role's "Publish without approval" (App\SocialHq\Access); a
+ * membership without a role is an Editor (WorkspaceAccess), so it needs
+ * approval.
  *
- * - members_always_reviewed: for a membership without a role (before roles,
- *   WorkspaceAccess::legacyPermissions()), every member who is not an admin
- *   needs approval, whatever their own flag says. A role decides by itself.
+ * - members_always_reviewed: retired after the roles upgrade (roles audit
+ *   2026-12-01, R-29). Only the upgrade migrations read it, to map the old
+ *   flags to roles once; nothing decides anything with it at runtime.
  * - agent_posts_reviewed: a caller using an API key or an MCP grant needs
  *   approval even when the key belongs to an admin, and cannot approve. The
  *   agent wrote the post, not the admin; a person looks at it in the app.
@@ -24,6 +26,10 @@ use Laravel\Passport\AccessToken;
  */
 final class ApprovalRules
 {
+    /**
+     * Read only by the upgrade migrations (2026_11_05_000001, the roles
+     * backfill), never at runtime.
+     */
     public static function membersAlwaysReviewed(): bool
     {
         return (bool) config('socialhq.approvals.members_always_reviewed', true);
@@ -49,15 +55,6 @@ final class ApprovalRules
         }
 
         return ! $publishesDirectly;
-    }
-
-    /**
-     * Whether a membership without a role, not an admin, publishes directly
-     * (and so may approve). Admins always do, outside agent requests.
-     */
-    public static function memberPublishesDirectly(bool $flagged): bool
-    {
-        return ! $flagged && ! self::membersAlwaysReviewed();
     }
 
     /**

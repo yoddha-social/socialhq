@@ -13,7 +13,7 @@ test('the current workspace shares the access flags of the current user', functi
     $workspace = Workspace::factory()->create(['account_id' => $owner->account_id, 'user_id' => $owner->id]);
     $workspace->members()->attach($owner->id, membershipPivot('admin'));
     $owner->update(['current_workspace_id' => $workspace->id]);
-    $actor = $access === 'owner' ? $owner->fresh() : workspaceMember($workspace, $access);
+    $actor = $access === 'owner' ? $owner->fresh() : workspaceMemberWithoutRole($workspace, $access);
 
     $this->actingAs($actor)
         ->get(route('app.calendar'))
@@ -22,14 +22,15 @@ test('the current workspace shares the access flags of the current user', functi
             ->where('auth.currentWorkspace.is_owner', $expected['is_owner'])
             ->where('auth.currentWorkspace.is_admin', $expected['is_admin'])
             ->where('auth.currentWorkspace.requires_approval', $expected['requires_approval'])
-            // Social HQ roles: a membership without a role shares no role, and the permissions its flags held.
+            // Social HQ roles: a membership without a role shares no role, and what the upgrade gives its
+            // flags: Admin's permissions for an admin, Editor's for anyone else (roles audit BE-8, R-29).
             ->where('auth.currentWorkspace.role', null)
             ->where('auth.currentWorkspace.permissions', $expected['permissions']));
 })->with([
     'owner' => ['owner', ['is_owner' => true, 'is_admin' => true, 'requires_approval' => false, 'permissions' => Permission::all()]],
     'admin' => ['admin', ['is_owner' => false, 'is_admin' => true, 'requires_approval' => false, 'permissions' => Permission::all()]],
-    'member' => ['member', ['is_owner' => false, 'is_admin' => false, 'requires_approval' => false, 'permissions' => ['posts.create', 'posts.publish', 'posts.approve', 'repurpose.manage', 'plan.manage', 'plan.copy', 'plan.creative', 'plan.approve', 'comment', 'ai.use']]],
-    'needs approval' => ['approval', ['is_owner' => false, 'is_admin' => false, 'requires_approval' => true, 'permissions' => ['posts.create', 'plan.manage', 'plan.copy', 'plan.creative', 'comment', 'ai.use']]],
+    'member' => ['member', ['is_owner' => false, 'is_admin' => false, 'requires_approval' => true, 'permissions' => ['posts.create', 'plan.copy', 'comment', 'ai.use']]],
+    'needs approval' => ['approval', ['is_owner' => false, 'is_admin' => false, 'requires_approval' => true, 'permissions' => ['posts.create', 'plan.copy', 'comment', 'ai.use']]],
 ]);
 
 test('the current workspace shares the role of the current user and what it grants', function () {

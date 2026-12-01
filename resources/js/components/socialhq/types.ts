@@ -5,7 +5,6 @@ import type { CalendarEventMarker } from '@/components/socialhq/plan/eventStyles
  * with `Inertia::share('socialhq', ...)`. Keep the two in step.
  */
 export interface SocialHqSharedProps {
-    approvals: { membersAlwaysReviewed: boolean };
     publishNow: { confirm: boolean };
     aiGraphics: {
         /** "Generate with AI" shows: the company has some AI and the person may create posts. */

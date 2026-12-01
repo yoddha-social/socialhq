@@ -48,6 +48,9 @@ class SignatureController extends Controller
             abort(Response::HTTP_NOT_FOUND);
         }
 
+        // Social HQ (roles audit R-2): "Write posts", as in the app and the assistant.
+        $this->authorize('createPost', $request->user()->currentWorkspace);
+
         DeleteSignature::execute($signature);
 
         return response()->json(null, Response::HTTP_NO_CONTENT);

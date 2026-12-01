@@ -188,7 +188,7 @@ return [
         'start' => 'Read website',
         'read_again' => 'Read again',
         'ai_off' => 'You can\'t read your website yet: no AI is set up for your company. To use it, the account owner needs to add an AI provider in Settings › AI.',
-        'no_ai_role' => 'Reading your website uses AI, which your role can\'t use. The account owner or someone who manages members can change your role.',
+        'no_ai_role' => 'Reading your website uses AI, which your role can\'t use. :who',
         'status' => [
             'queued' => 'Waiting to start…',
             'reading' => 'Reading your website…',

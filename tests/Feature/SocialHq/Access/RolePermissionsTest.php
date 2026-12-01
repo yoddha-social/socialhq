@@ -101,7 +101,7 @@ test('a role without Use AI is refused by the AI endpoints with its reason', fun
     $this->actingAs($member)
         ->postJson(route('app.posts.ai.assist'), ['mode' => 'generate', 'prompt' => 'A post about our new winter menu and prices'])
         ->assertForbidden()
-        ->assertJson(['message' => __('socialhq_roles.denied.ai')]);
+        ->assertJson(['message' => __('socialhq_roles.denied.ai', ['who' => __('socialhq_roles.denied.who', ['owner' => $this->workspace->account->owner->name])])]);
 });
 
 test('a custom role with Manage channels manages channels and nothing else', function () {

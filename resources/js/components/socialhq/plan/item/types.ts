@@ -124,6 +124,8 @@ export interface BriefDetail {
     kind: 'graphic' | 'video';
     stage: BriefStage;
     assignee: PlanPerson | null;
+    /** Its assignee left or their role no longer works on creatives (roles audit RM-13). */
+    assignee_stranded?: boolean;
     due_on: string | null;
     format_notes: string | null;
     on_screen_text: string | null;

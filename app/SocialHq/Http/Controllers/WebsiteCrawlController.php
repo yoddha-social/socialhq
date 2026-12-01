@@ -6,6 +6,7 @@ namespace App\SocialHq\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\SocialHq\Access\Permission;
+use App\SocialHq\Access\WhoChangesRoles;
 use App\SocialHq\Ai\AiRouter;
 use App\SocialHq\Ai\AiTask;
 use App\SocialHq\Http\Controllers\Concerns\WorksOnBrandKnowledge;
@@ -35,7 +36,7 @@ class WebsiteCrawlController extends Controller
         $workspace = $this->workspace($request);
 
         // Social HQ roles: reading the website calls AI, so it needs "Use AI" too.
-        abort_unless($request->user()->hasPermissionIn($workspace, Permission::AiUse), Response::HTTP_FORBIDDEN, __('socialhq_roles.denied.ai'));
+        abort_unless($request->user()->hasPermissionIn($workspace, Permission::AiUse), Response::HTTP_FORBIDDEN, __('socialhq_roles.denied.ai', ['who' => WhoChangesRoles::sentence($workspace)]));
 
         if (! AiRouter::isAvailable(AiTask::Structured)) {
             throw ValidationException::withMessages(['url' => __('socialhq_knowledge.website.errors.ai_unavailable')]);

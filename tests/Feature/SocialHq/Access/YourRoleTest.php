@@ -168,6 +168,31 @@ test('the board marks work assigned to someone who left the brand or can\'t work
             }));
 });
 
+test('the item page marks its brief when the assignee left or can\'t work on creatives, as the board does', function () {
+    $designer = yourRoleMember($this->workspace, $this->roles['designer'], 'Bikash Rai');
+    $viewer = yourRoleMember($this->workspace, $this->roles['viewer'], 'Kiran Lama');
+    $gone = yourRoleMember($this->workspace, $this->roles['designer'], 'Nisha Rai');
+    $this->workspace->members()->detach($gone->id);
+
+    $stranded = function (?User $assignee): bool {
+        $brief = Brief::factory()->for(PlanItem::factory()->create(['plan_id' => $this->plan->id]), 'item')->create(['assignee_id' => $assignee?->id]);
+        $flag = null;
+
+        $this->actingAs($this->owner)
+            ->get(route('socialhq.plan.items.show', $brief->item_id))
+            ->assertInertia(function (Assert $page) use (&$flag) {
+                $flag = $page->toArray()['props']['brief']['assignee_stranded'];
+            });
+
+        return $flag;
+    };
+
+    expect($stranded($designer))->toBeFalse()
+        ->and($stranded($viewer))->toBeTrue()
+        ->and($stranded($gone))->toBeTrue()
+        ->and($stranded(null))->toBeFalse();
+});
+
 test('the "you don\'t have access" page gets the owner\'s name to show', function () {
     $viewer = yourRoleMember($this->workspace, $this->roles['viewer']);
 

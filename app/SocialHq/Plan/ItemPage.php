@@ -30,14 +30,18 @@ final class ItemPage
     {
         $item->load(['plan', 'owner.avatarMedia', 'event', 'socialAccount', 'versions.author.avatarMedia', 'reviews.user.avatarMedia', 'reviews.version', 'brief.assignee.avatarMedia', 'brief.files.uploader.avatarMedia', 'creativeWaivedBy.avatarMedia']);
 
+        $designers = BriefTeam::members($workspace);
+        // Assigned to someone who left or whose role no longer works on creatives (roles audit RM-13), as the board shows it.
+        $stranded = $item->brief?->assignee_id !== null && ! $designers->contains('id', $item->brief->assignee_id);
+
         return [
             'item' => self::item($item),
             'versions' => $item->versions->map(fn (ItemVersion $version): array => self::version($version))->values()->all(),
             'thread' => $item->reviews->map(fn (ItemReview $review): array => self::review($review))->values()->all(),
-            'brief' => $item->brief === null ? null : self::brief($item->brief),
+            'brief' => $item->brief === null ? null : [...self::brief($item->brief), 'assignee_stranded' => $stranded],
             'briefKind' => $item->creative->briefKind()?->value,
             // Who the brief can be assigned to (people whose role works on creatives), and its current assignee.
-            'team' => BriefTeam::members($workspace)
+            'team' => $designers
                 ->when($item->brief?->assignee !== null, fn ($team) => $team->push($item->brief->assignee))
                 ->unique('id')
                 ->map(fn (User $member): ?array => self::person($member))->values()->all(),

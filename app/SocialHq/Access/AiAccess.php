@@ -21,7 +21,7 @@ final class AiAccess
     public static function inspect(User $user, Workspace $workspace): Response
     {
         if (! $user->hasPermissionIn($workspace, Permission::AiUse)) {
-            return Response::denyWithStatus(HttpResponse::HTTP_FORBIDDEN, __('socialhq_roles.denied.ai'));
+            return Response::denyWithStatus(HttpResponse::HTTP_FORBIDDEN, __('socialhq_roles.denied.ai', ['who' => WhoChangesRoles::sentence($workspace)]));
         }
 
         return Gate::forUser($user)->inspect('useAi', $workspace->account);

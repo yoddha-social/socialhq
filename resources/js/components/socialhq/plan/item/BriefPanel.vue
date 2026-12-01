@@ -568,6 +568,28 @@ const replaceWithDraft = (): void => {
                         >
                             {{ form.errors.assignee_id }}
                         </p>
+                        <p
+                            v-else-if="
+                                abilities.canManage &&
+                                brief?.assignee_stranded &&
+                                form.assignee_id === brief.assignee?.id
+                            "
+                            class="flex items-start gap-1.5 text-sm text-foreground"
+                            data-testid="item-brief-assignee-stranded"
+                        >
+                            <IconAlertTriangle
+                                class="mt-0.5 size-4 shrink-0 text-warning"
+                                aria-hidden="true"
+                            />
+                            <span>
+                                {{
+                                    $t(
+                                        'socialhq_production.brief.assignee_stranded',
+                                        { name: brief.assignee?.name ?? '' },
+                                    )
+                                }}
+                            </span>
+                        </p>
                     </div>
                     <div class="grid gap-2">
                         <Label for="socialhq-brief-due">

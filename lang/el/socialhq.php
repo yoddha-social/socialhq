@@ -89,7 +89,7 @@ return [
             'reference_size' => 'Each reference image can be up to :size MB.',
             'attach_failed' => 'The graphic could not be added. Try again.',
             'rate_limited' => 'You\'ve reached the hourly limit for AI graphics. Try again later.',
-            'not_available' => 'AI graphics aren\'t available to you in this workspace. Your role needs “Write posts” and “Use AI”: ask the account owner or someone who manages members, or the account owner to check Settings › AI.',
+            'not_available' => 'AI graphics aren\'t available to you in this workspace: your role needs “Write posts” and “Use AI”, and the account owner turns AI on in Settings › AI. :who',
             'timed_out' => 'The graphic is taking longer than expected. When it\'s ready, it shows under Your recent graphics.',
         ],
     ],

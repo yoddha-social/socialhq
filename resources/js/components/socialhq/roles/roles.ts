@@ -209,6 +209,12 @@ export const roleSummary = (
     add(has('comment'), 'comment');
     add(has('ai.use'), 'ai');
     add(has('channels.manage'), 'channels');
+
+    // Disconnecting builds on "Manage channels" (roles audit R-9): said only where managing is.
+    if (has('channels.manage')) {
+        add(has('channels.disconnect'), 'channels_disconnect');
+    }
+
     add(has('team.manage'), 'members');
 
     return { can, cannot };
@@ -263,7 +269,10 @@ export const roleLineKeys = (permissions: WorkspacePermission[]): string[] => {
         has('plan.manage') ? 'creative_all' : 'creative_own',
     );
     add(has('plan.approve'), 'plan_approve');
-    add(has('channels.manage'), 'channels');
+    add(
+        has('channels.manage'),
+        has('channels.disconnect') ? 'channels_disconnect' : 'channels',
+    );
     add(has('team.manage'), 'members');
     add(has('comment'), 'comment');
     add(has('ai.use'), 'ai');

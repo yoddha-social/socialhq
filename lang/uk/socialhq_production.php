@@ -131,6 +131,7 @@ return [
             'approved' => 'Approved',
         ],
         'assignee' => 'Assigned to',
+        'assignee_stranded' => ':name left this brand or their role no longer works on creatives. Assign the brief to someone else.',
         'unassigned' => 'Nobody yet',
         'due_on' => 'Due',
         'format_notes' => 'Format',

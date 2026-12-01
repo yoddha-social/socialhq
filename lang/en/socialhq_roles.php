@@ -113,7 +113,7 @@ return [
         'viewer' => 'Sees everything in the workspace, the plan included, and comments. Changes nothing.',
     ],
     'denied' => [
-        'ai' => 'Your role in this workspace can’t use AI. Ask the account owner or someone who manages members.',
+        'ai' => 'Your role in this workspace can’t use AI. :who',
         // What a refused planning action says (PlanAccess::refusal()).
         // :who is denied.who (or who_unnamed): who changes roles.
         'plan' => [
@@ -157,6 +157,7 @@ return [
         'creative_all' => 'works on every brief',
         'plan_approve' => 'approves plan work',
         'channels' => 'manages channels',
+        'channels_disconnect' => 'manages and disconnects channels',
         'members' => 'manages members',
         'comment' => 'comments',
         'ai' => 'uses AI',
@@ -284,6 +285,7 @@ return [
             'comment' => 'Comment on posts and plan items',
             'ai' => 'Use AI',
             'channels' => 'Manage channels',
+            'channels_disconnect' => 'Disconnect channels',
             'members' => 'Manage members',
         ],
         'people' => [

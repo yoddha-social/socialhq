@@ -18,7 +18,7 @@ import type {
     PlanItemPageAbilities,
     PlanPerson,
 } from '@/components/socialhq/plan/item/types';
-import { trackUnsavedWork } from '@/components/socialhq/plan/item/unsavedWork';
+import { trackUnsavedWork } from '@/composables/useUnsavedWorkGuard';
 import {
     toastFirstError,
     toastRequestFailed,

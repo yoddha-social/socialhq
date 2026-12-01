@@ -9,7 +9,6 @@ import {
 } from '@tabler/icons-vue';
 
 import type { ReviewEntry } from '@/components/socialhq/plan/item/types';
-import { trackUnsavedWork } from '@/components/socialhq/plan/item/unsavedWork';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -18,6 +17,7 @@ import {
     NativeSelectOption,
 } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
+import { trackUnsavedWork } from '@/composables/useUnsavedWorkGuard';
 import date from '@/date';
 import { store as storeComment } from '@/routes/socialhq/plan/items/comments';
 

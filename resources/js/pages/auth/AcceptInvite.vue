@@ -2,6 +2,7 @@
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import RoleLine from '@/components/socialhq/roles/RoleLine.vue';
 import { Button } from '@/components/ui/button';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { login, register } from '@/routes';
@@ -82,6 +83,17 @@ const publishingKey = computed(() =>
                             {{ invite.role ? invite.role.name : $t(roleKey) }}
                         </dd>
                     </div>
+                    <!-- Social HQ: what the role does (roles audit UX-19). -->
+                    <p
+                        v-if="invite.role?.permissions"
+                        class="-mt-1 text-[13px] text-muted-foreground"
+                    >
+                        <RoleLine
+                            :description="invite.role.description"
+                            :permissions="invite.role.permissions"
+                            data-testid="accept-invite-role-line"
+                        />
+                    </p>
                     <div
                         v-if="!invite.role && !invite.access.is_admin"
                         class="flex justify-between gap-3"

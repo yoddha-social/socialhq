@@ -23,7 +23,7 @@ import type {
     BriefFileRow,
     PlanItemPageAbilities,
 } from '@/components/socialhq/plan/item/types';
-import { trackUnsavedWork } from '@/components/socialhq/plan/item/unsavedWork';
+import { trackUnsavedWork } from '@/composables/useUnsavedWorkGuard';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';

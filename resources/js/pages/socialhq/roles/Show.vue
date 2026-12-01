@@ -21,10 +21,13 @@ import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 import InputError from '@/components/InputError.vue';
+import ComposerDiscardDialog from '@/components/posts/composer/ComposerDiscardDialog.vue';
 import DeleteRoleDialog from '@/components/socialhq/roles/DeleteRoleDialog.vue';
+import RoleLine from '@/components/socialhq/roles/RoleLine.vue';
 import {
     type CatalogPermission,
     peopleCount,
+    peopleOnce,
     permissionHintKey,
     permissionLabelKey,
     type RolesPageProps,
@@ -38,6 +41,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import {
+    trackUnsavedWork,
+    useUnsavedWorkGuard,
+} from '@/composables/useUnsavedWorkGuard';
 import SettingsLayout from '@/layouts/SettingsLayout.vue';
 import {
     duplicate as duplicateRole,
@@ -54,6 +61,8 @@ const role = computed(
 );
 const editable = computed(() => props.canManage && !role.value.fixed);
 const people = computed(() => role.value.people ?? []);
+// Each person once, with the workspaces where they have it (roles audit UX-15).
+const holders = computed(() => peopleOnce(people.value));
 
 const groupIcons: Record<string, unknown> = {
     posts: IconCalendarEvent,
@@ -100,6 +109,16 @@ const changedFromDefault = computed(
         !sameSet(permissions.value, role.value.defaults),
 );
 const summary = computed(() => roleSummary(permissions.value));
+
+// Leaving with switches changed and not saved asks first (roles audit UX-6).
+trackUnsavedWork(() => editable.value && dirty.value);
+const leaveGuard = useUnsavedWorkGuard();
+const leaveConfirming = computed({
+    get: () => leaveGuard.confirming.value,
+    set: (value: boolean) => {
+        leaveGuard.confirming.value = value;
+    },
+});
 
 const has = (key: WorkspacePermission): boolean =>
     permissions.value.includes(key);
@@ -176,7 +195,6 @@ const needsText = (item: CatalogPermission): string =>
         <RolesPageShell
             width="wide"
             :title="role.built_in ? role.name : name || role.name"
-            :description="role.description"
             :crumbs="[
                 {
                     label: $t('socialhq_roles.list.title'),
@@ -185,6 +203,13 @@ const needsText = (item: CatalogPermission): string =>
                 { label: role.name },
             ]"
         >
+            <template #description>
+                <RoleLine
+                    :description="role.description"
+                    :permissions="role.permissions"
+                    data-testid="role-description-line"
+                />
+            </template>
             <template v-if="editable" #actions>
                 <Button
                     variant="outline"
@@ -211,11 +236,15 @@ const needsText = (item: CatalogPermission): string =>
                 class="flex items-center gap-2 rounded-lg bg-muted px-3 py-2.5 text-[13px] text-muted-foreground"
                 data-testid="role-locked"
             >
-                <IconLock class="size-4 shrink-0" />
+                <IconLock class="size-4 shrink-0" aria-hidden="true" />
                 {{
                     role.fixed
                         ? $t('socialhq_roles.errors.fixed')
-                        : $t('socialhq_roles.errors.owner_only')
+                        : owner
+                          ? $t('socialhq_roles.errors.owner_only_named', {
+                                owner: owner.name,
+                            })
+                          : $t('socialhq_roles.errors.owner_only')
                 }}
             </div>
 
@@ -299,6 +328,7 @@ const needsText = (item: CatalogPermission): string =>
                                         }}</label
                                     >
                                     <p
+                                        :id="`role-hint-${item.key.replace('.', '-')}`"
                                         class="text-[13px] leading-snug text-muted-foreground"
                                     >
                                         {{ $t(permissionHintKey(item.key)) }}
@@ -340,6 +370,7 @@ const needsText = (item: CatalogPermission): string =>
                                 </div>
                                 <Switch
                                     :id="`role-switch-${item.key}`"
+                                    :aria-describedby="`role-hint-${item.key.replace('.', '-')}`"
                                     class="mt-0.5 shrink-0"
                                     :model-value="has(item.key)"
                                     :disabled="!editable"
@@ -414,7 +445,12 @@ const needsText = (item: CatalogPermission): string =>
                         >
                             {{ $t('socialhq_roles.editor.summary.title') }}
                         </p>
-                        <ul class="mt-2 flex flex-col gap-1.5">
+                        <ul
+                            class="mt-2 flex flex-col gap-1.5"
+                            :aria-label="
+                                $t('socialhq_roles.editor.summary.can_label')
+                            "
+                        >
                             <li
                                 v-for="key in summary.can"
                                 :key="key"
@@ -429,6 +465,9 @@ const needsText = (item: CatalogPermission): string =>
                         <ul
                             v-if="summary.cannot.length"
                             class="mt-2 flex flex-col gap-1.5 border-t border-border pt-2"
+                            :aria-label="
+                                $t('socialhq_roles.editor.summary.cannot_label')
+                            "
                         >
                             <li
                                 v-for="key in summary.cannot"
@@ -451,18 +490,27 @@ const needsText = (item: CatalogPermission): string =>
                             >
                                 {{ $t('socialhq_roles.editor.people.title') }}
                             </p>
-                            <span class="text-xs text-muted-foreground">{{
-                                people.length
-                            }}</span>
+                            <span
+                                class="text-xs text-muted-foreground"
+                                data-testid="role-people-count"
+                                >{{
+                                    $tChoice(
+                                        'socialhq_roles.editor.people.count',
+                                        holders.length,
+                                        { count: String(holders.length) },
+                                    )
+                                }}</span
+                            >
                         </div>
                         <ul
-                            v-if="people.length"
+                            v-if="holders.length"
                             class="mt-2 flex flex-col gap-2"
                         >
                             <li
-                                v-for="person in people"
-                                :key="`${person.id}-${person.workspace_id}`"
+                                v-for="person in holders"
+                                :key="person.id"
                                 class="flex items-center gap-2.5"
+                                :data-testid="`role-person-${person.id}`"
                             >
                                 <Avatar
                                     :src="person.photo_url"
@@ -470,21 +518,30 @@ const needsText = (item: CatalogPermission): string =>
                                     class="size-7"
                                     fallback-class="bg-sidebar-accent text-[10.5px] text-sidebar-accent-foreground"
                                 />
-                                <span
-                                    class="min-w-0 flex-1 truncate text-[13px]"
-                                    >{{ person.name }}</span
-                                >
-                                <span
-                                    class="truncate text-xs text-muted-foreground"
-                                    >{{ person.workspace }}</span
-                                >
+                                <span class="flex min-w-0 flex-1 flex-col">
+                                    <span class="truncate text-[13px]">{{
+                                        person.name
+                                    }}</span>
+                                    <span
+                                        class="truncate text-xs text-muted-foreground"
+                                        >{{
+                                            person.workspaces.join(', ')
+                                        }}</span
+                                    >
+                                </span>
                             </li>
                         </ul>
                         <p
                             v-else
                             class="mt-2 text-[13px] text-muted-foreground"
                         >
-                            {{ $t('socialhq_roles.editor.people.empty') }}
+                            {{
+                                editable
+                                    ? $t('socialhq_roles.editor.people.empty')
+                                    : $t(
+                                          'socialhq_roles.editor.people.empty_read_only',
+                                      )
+                            }}
                         </p>
                     </section>
 
@@ -498,12 +555,26 @@ const needsText = (item: CatalogPermission): string =>
                         >
                             {{ $t('socialhq_roles.editor.reset.title') }}
                         </p>
-                        <p class="mt-1.5 text-[13px] text-muted-foreground">
-                            {{
+                        <p
+                            class="mt-1.5 text-[13px] text-muted-foreground"
+                            data-testid="role-reset-text"
+                        >
+                            <template v-if="editable">{{
                                 changedFromDefault
                                     ? $t('socialhq_roles.editor.reset.changed')
                                     : $t('socialhq_roles.editor.reset.default')
-                            }}
+                            }}</template>
+                            <!-- Someone who can't edit the role isn't told to change switches (roles audit UX-3). -->
+                            <template v-else>{{
+                                changedFromDefault
+                                    ? $t(
+                                          'socialhq_roles.editor.reset.changed_read_only',
+                                          { owner: owner?.name ?? '' },
+                                      )
+                                    : $t(
+                                          'socialhq_roles.editor.reset.default_read_only',
+                                      )
+                            }}</template>
                         </p>
                         <button
                             v-if="editable && changedFromDefault"
@@ -554,6 +625,41 @@ const needsText = (item: CatalogPermission): string =>
                 </div>
             </div>
 
+            <!-- What else a switch turned on or off, read out as it changes (roles audit UX-12). -->
+            <p
+                class="sr-only"
+                role="status"
+                aria-live="polite"
+                data-testid="role-dependency-status"
+            >
+                <template v-if="note">{{
+                    $tChoice(
+                        note.on
+                            ? 'socialhq_roles.editor.also_on'
+                            : 'socialhq_roles.editor.also_off',
+                        note.also.length,
+                        {
+                            permissions: labels(note.also),
+                            permission: $t(permissionLabelKey(note.key)),
+                        },
+                    )
+                }}</template>
+            </p>
+
+            <ComposerDiscardDialog
+                v-model:open="leaveConfirming"
+                :title="$t('common.unsaved_changes.title')"
+                :description="
+                    $t('socialhq_roles.editor.leave', { role: role.name })
+                "
+                :action="$t('common.unsaved_changes.discard')"
+                test-id="role-unsaved-dialog"
+                cancel-test-id="role-unsaved-keep"
+                action-test-id="role-unsaved-discard"
+                @confirm="leaveGuard.discard"
+                @cancel="leaveGuard.keepEditing"
+            />
+
             <DeleteRoleDialog
                 v-if="editable && !role.built_in"
                 v-model:open="deleteOpen"
@@ -567,6 +673,14 @@ const needsText = (item: CatalogPermission): string =>
 <style scoped>
 .role-flash {
     animation: role-flash 1.2s ease-out;
+}
+
+/* The highlight of what a switch also changed honours "reduce motion" (roles audit UX-12). */
+@media (prefers-reduced-motion: reduce) {
+    .role-flash {
+        animation: none;
+        background: var(--primary-subtle);
+    }
 }
 
 @keyframes role-flash {

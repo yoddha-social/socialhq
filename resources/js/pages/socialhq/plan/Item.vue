@@ -21,10 +21,10 @@ import type {
     PostBlocker,
     ReviewEntry,
 } from '@/components/socialhq/plan/item/types';
-import { useItemPageGuard } from '@/components/socialhq/plan/item/unsavedWork';
 import VersionHistory from '@/components/socialhq/plan/item/VersionHistory.vue';
 import PlanHeader from '@/components/socialhq/plan/PlanHeader.vue';
 import PlanTabs from '@/components/socialhq/plan/PlanTabs.vue';
+import { useUnsavedWorkGuard } from '@/composables/useUnsavedWorkGuard';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 const props = defineProps<{
@@ -52,7 +52,7 @@ const latest = computed(
 
 const copyEditor = ref<InstanceType<typeof CopyEditor> | null>(null);
 
-const unsavedWork = useItemPageGuard();
+const unsavedWork = useUnsavedWorkGuard();
 
 const useVersion = (version: CopyVersion): void => {
     copyEditor.value?.loadVersion(version);

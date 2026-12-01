@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { IconCheck, IconLock } from '@tabler/icons-vue';
+import { IconCheck, IconLock, IconMinus } from '@tabler/icons-vue';
 import { computed } from 'vue';
 
+import InfoPopover from '@/components/socialhq/roles/InfoPopover.vue';
 import {
     peopleCount,
     permissionHintKey,
@@ -43,16 +44,21 @@ const columns = computed(() => props.roles.length + 2);
                     <thead>
                         <tr class="border-b border-border">
                             <th
+                                scope="col"
                                 class="sticky left-0 bg-card px-4 py-3 text-left font-medium text-muted-foreground"
                             >
                                 {{ $t('socialhq_roles.compare.permission') }}
                             </th>
-                            <th class="px-2 py-3 text-center font-emphasis">
+                            <th
+                                scope="col"
+                                class="px-2 py-3 text-center font-emphasis"
+                            >
                                 {{ $t('socialhq_roles.badges.owner') }}
                             </th>
                             <th
                                 v-for="role in roles"
                                 :key="role.id"
+                                scope="col"
                                 class="px-2 py-3 text-center"
                             >
                                 <Link
@@ -96,16 +102,43 @@ const columns = computed(() => props.roles.length + 2);
                                 class="border-b border-border last:border-b-0"
                                 :data-testid="`roles-matrix-row-${item.key.replace('.', '-')}`"
                             >
-                                <td
-                                    class="sticky left-0 bg-card px-4 py-2.5"
-                                    :title="$t(permissionHintKey(item.key))"
+                                <th
+                                    scope="row"
+                                    class="sticky left-0 bg-card px-4 py-2.5 text-left font-normal"
                                 >
-                                    {{ $t(permissionLabelKey(item.key)) }}
-                                </td>
+                                    <span
+                                        class="inline-flex items-center gap-1"
+                                    >
+                                        {{ $t(permissionLabelKey(item.key)) }}
+                                        <!-- What it means opens on click, tap and keyboard, not on hover only (roles audit UX-12). -->
+                                        <InfoPopover
+                                            :label="
+                                                $t(
+                                                    'socialhq_roles.editor.hint_about',
+                                                    {
+                                                        permission: $t(
+                                                            permissionLabelKey(
+                                                                item.key,
+                                                            ),
+                                                        ),
+                                                    },
+                                                )
+                                            "
+                                            :text="
+                                                $t(permissionHintKey(item.key))
+                                            "
+                                            :test-id="`roles-matrix-hint-${item.key.replace('.', '-')}`"
+                                        />
+                                    </span>
+                                </th>
                                 <td class="text-center">
                                     <IconCheck
                                         class="inline size-4 text-success-text"
+                                        aria-hidden="true"
                                     />
+                                    <span class="sr-only">{{
+                                        $t('socialhq_roles.compare.yes')
+                                    }}</span>
                                 </td>
                                 <td
                                     v-for="role in roles"
@@ -116,13 +149,29 @@ const columns = computed(() => props.roles.length + 2);
                                         role.permissions.includes(item.key)
                                     "
                                 >
-                                    <IconCheck
+                                    <template
                                         v-if="
                                             role.permissions.includes(item.key)
                                         "
-                                        class="inline size-4 text-success-text"
-                                    />
-                                    <span v-else class="text-border">—</span>
+                                    >
+                                        <IconCheck
+                                            class="inline size-4 text-success-text"
+                                            aria-hidden="true"
+                                        />
+                                        <span class="sr-only">{{
+                                            $t('socialhq_roles.compare.yes')
+                                        }}</span>
+                                    </template>
+                                    <!-- A visible "no" mark at muted contrast, and the word for screen readers (roles audit UX-12). -->
+                                    <template v-else>
+                                        <IconMinus
+                                            class="inline size-3.5 text-muted-foreground"
+                                            aria-hidden="true"
+                                        />
+                                        <span class="sr-only">{{
+                                            $t('socialhq_roles.compare.no')
+                                        }}</span>
+                                    </template>
                                 </td>
                             </tr>
                         </template>
@@ -141,19 +190,24 @@ const columns = computed(() => props.roles.length + 2);
                             :key="item"
                             class="border-b border-border last:border-b-0"
                         >
-                            <td
-                                class="sticky left-0 bg-card px-4 py-2.5 text-muted-foreground"
+                            <th
+                                scope="row"
+                                class="sticky left-0 bg-card px-4 py-2.5 text-left font-normal text-muted-foreground"
                             >
                                 {{
                                     $t(
                                         `socialhq_roles.editor.owner_only.${item}.label`,
                                     )
                                 }}
-                            </td>
+                            </th>
                             <td class="text-center">
                                 <IconCheck
                                     class="inline size-4 text-success-text"
+                                    aria-hidden="true"
                                 />
+                                <span class="sr-only">{{
+                                    $t('socialhq_roles.compare.yes')
+                                }}</span>
                             </td>
                             <td
                                 v-for="role in roles"
@@ -161,8 +215,12 @@ const columns = computed(() => props.roles.length + 2);
                                 class="text-center"
                             >
                                 <IconLock
-                                    class="inline size-3.5 text-muted-foreground/50"
+                                    class="inline size-3.5 text-muted-foreground"
+                                    aria-hidden="true"
                                 />
+                                <span class="sr-only">{{
+                                    $t('socialhq_roles.compare.owner_only')
+                                }}</span>
                             </td>
                         </tr>
                     </tbody>

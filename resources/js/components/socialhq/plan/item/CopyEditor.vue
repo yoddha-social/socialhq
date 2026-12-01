@@ -25,7 +25,7 @@ import type {
     PlanItemDetail,
     PlanItemPageAbilities,
 } from '@/components/socialhq/plan/item/types';
-import { trackUnsavedWork } from '@/components/socialhq/plan/item/unsavedWork';
+import { trackUnsavedWork } from '@/composables/useUnsavedWorkGuard';
 import UnsupportedDetailsNote from '@/components/socialhq/plan/UnsupportedDetailsNote.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

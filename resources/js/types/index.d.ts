@@ -59,12 +59,20 @@ export interface WorkspaceRoleSummary {
     id: string;
     key: string | null;
     name: string;
+    /** What the role does in a sentence; null when none is true (a changed built-in role) or written. */
+    description?: string | null;
+    built_in?: boolean;
+    changed?: boolean;
+    /** Only where it isn't the access's own (the invite page). */
+    permissions?: WorkspacePermission[];
 }
 
 export interface AuthAccount {
     id: string;
     name: string;
     created_at: string | null;
+    /** Social HQ: the account owner, who changes roles. */
+    owner?: { id: string; name: string } | null;
 }
 
 export interface Auth {

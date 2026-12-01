@@ -21,10 +21,11 @@ class EnsureRegistrationEnabled
 
         // `query` covers the GET form; `input` covers the invite field posted
         // with the registration form (a hidden input, not a query param).
-        $inviteId = $request->query('invite') ?? $request->input('invite') ?? $request->session()->get('pending_invite_id');
+        // Social HQ: the invite link's secret, never the invite's id (roles audit R-1).
+        $token = $request->query('invite') ?? $request->input('invite') ?? $request->session()->get('pending_invite_token');
 
-        if (is_string($inviteId) && Invite::fromId($inviteId) !== null) {
-            $request->session()->put('pending_invite_id', $inviteId);
+        if (is_string($token) && Invite::findOpenByToken($token) !== null) {
+            $request->session()->put('pending_invite_token', $token);
 
             return $next($request);
         }

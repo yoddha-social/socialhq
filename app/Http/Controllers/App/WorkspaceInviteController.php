@@ -20,6 +20,11 @@ use App\SocialHq\Access\Role;
 use App\SocialHq\Access\RoleResource;
 use App\SocialHq\Access\Roles;
 use App\SocialHq\Access\WorkspaceAccess;
+use App\SocialHq\Members\AccessNotices;
+use App\SocialHq\Members\InviteAccess;
+use App\SocialHq\Members\TeamMembers;
+use App\SocialHq\Members\UpgradeRoles;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -51,13 +56,27 @@ class WorkspaceInviteController extends Controller
 
         return Inertia::render('settings/workspace/Members', [
             'workspace' => $workspace,
+            // Social HQ (roles audit R-1): named fields only, never the link's
+            // secret; an invite above the viewer's access comes without its id
+            // and shows no action.
             'invites' => $workspace->invites()
+                ->with('invitedBy:id,name')
                 ->latest()
                 ->get()
-                ->map(fn (Invite $invite): array => [
-                    ...$invite->toArray(),
-                    'role' => RoleResource::summary($roles->get($invite->shq_role_id)),
-                ]),
+                ->map(function (Invite $invite) use ($request, $workspace, $roles): array {
+                    $manages = InviteAccess::mayManage($request->user(), $workspace, $invite, $roles);
+
+                    return [
+                        'id' => $manages ? $invite->id : null,
+                        'email' => $invite->email,
+                        'role' => RoleResource::summary(InviteAccess::roleOf($invite, $roles)),
+                        'invited_by' => $invite->invitedBy?->name,
+                        'expires_at' => $invite->expires_at?->toIso8601ZuluString(),
+                        'expired' => $invite->isExpired(),
+                        'manageable' => $manages,
+                    ];
+                })
+                ->values(),
             'members' => $members
                 ->map(fn (User $member): array => [
                     'id' => $member->id,
@@ -80,6 +99,10 @@ class WorkspaceInviteController extends Controller
                 'name' => $workspace->account?->owner?->name,
                 'email' => $workspace->account?->owner?->email,
             ],
+            // Social HQ: people of the company who aren't in this workspace yet ("Add from your team", R-7).
+            'teammates' => $request->user()->can('inviteMember', $workspace) ? TeamMembers::list($workspace) : [],
+            // Social HQ: the owner's one-time list of the roles the upgrade gave (R-25).
+            'upgradeRoles' => UpgradeRoles::review($request->user(), $workspace),
         ]);
     }
 
@@ -96,6 +119,12 @@ class WorkspaceInviteController extends Controller
         $existingInvite = $workspace->invites()
             ->forEmail($request->email)
             ->first();
+
+        // Social HQ: an expired invite here is replaced by the new one (roles audit R-1).
+        if ($existingInvite?->isExpired()) {
+            $existingInvite->delete();
+            $existingInvite = null;
+        }
 
         if ($existingInvite) {
             return back()->withErrors([
@@ -127,7 +156,14 @@ class WorkspaceInviteController extends Controller
         }
 
         // Not in a transaction with the log: CreateInvite queues the email, which must find the invite.
-        CreateInvite::execute($workspace, [...$request->validated(), ...Roles::membershipColumns($role)]);
+        // Social HQ: one pending invite per address and workspace (R-7); a second
+        // one sent at the same moment says so instead of failing.
+        try {
+            CreateInvite::execute($workspace, [...$request->validated(), ...Roles::membershipColumns($role)]);
+        } catch (UniqueConstraintViolationException) {
+            return back()->withErrors(['email' => __('settings.members.errors.invite_exists')]);
+        }
+
         AccessLog::inviteSent($workspace, $request->email, $role);
 
         session()->flash('flash.banner', __('settings.members.flash.invite_sent'));
@@ -154,7 +190,7 @@ class WorkspaceInviteController extends Controller
         $found = $this->manageableInvite($request, $workspace, $invite);
         $from = $this->inviteRole($found);
 
-        if ($from !== null && ! MemberRoles::mayAssign($request->user(), $workspace, $from)) {
+        if (! MemberRoles::mayAssign($request->user(), $workspace, $from)) {
             return back()->withErrors(['role_id' => __('socialhq_roles.errors.above_your_access')]);
         }
 
@@ -164,21 +200,23 @@ class WorkspaceInviteController extends Controller
             return back()->withErrors(['role_id' => __('socialhq_roles.errors.above_your_access')]);
         }
 
+        $hadRole = $found->shq_role_id !== null;
         $found->update(Roles::membershipColumns($role));
 
-        if ($from?->id !== $role->id) {
-            AccessLog::inviteRoleChanged($workspace, $found->email, $from, $role);
+        if (! $hadRole || $from->id !== $role->id) {
+            AccessLog::inviteRoleChanged($workspace, $found->email, $hadRole ? $from : null, $role);
         }
 
         return back();
     }
 
     /**
-     * Social HQ: the role a pending invite carries, null for one from before roles.
+     * Social HQ: the role a pending invite joins with; one from before roles
+     * by its flags, as accepting it would (roles audit R-1, BE-8).
      */
-    private function inviteRole(Invite $invite): ?Role
+    private function inviteRole(Invite $invite): Role
     {
-        return $invite->shq_role_id === null ? null : Role::query()->find($invite->shq_role_id);
+        return InviteAccess::roleOf($invite);
     }
 
     /**
@@ -212,11 +250,12 @@ class WorkspaceInviteController extends Controller
         // Social HQ: only someone who could have sent it cancels an invite.
         $role = $this->inviteRole($found);
 
-        if ($role !== null && ! MemberRoles::mayAssign($request->user(), $workspace, $role)) {
+        if (! MemberRoles::mayAssign($request->user(), $workspace, $role)) {
             return back()->withErrors(['invite' => __('socialhq_roles.errors.above_your_access')]);
         }
 
         DeleteInvite::execute($found);
+        AccessLog::inviteCancelled($workspace, $found, $role);
 
         session()->flash('flash.banner', __('settings.members.flash.invite_deleted'));
         session()->flash('flash.bannerStyle', 'success');
@@ -257,6 +296,7 @@ class WorkspaceInviteController extends Controller
         $removal = AccessLog::removalOf($workspace, $userId);
         RemoveMember::execute($workspace, $userId);
         $removal();
+        AccessNotices::removed($workspace, $userId);
 
         session()->flash('flash.banner', __('settings.members.flash.member_removed'));
         session()->flash('flash.bannerStyle', 'success');
@@ -295,7 +335,12 @@ class WorkspaceInviteController extends Controller
             return back()->withErrors(['role_id' => __('socialhq_roles.errors.above_your_access')]);
         }
 
+        $before = $workspace->members()->whereKey($userId)->value('user_workspace.shq_role_id');
         Roles::assign($workspace, $userId, $role);
+
+        if ($before !== $role->id) {
+            AccessNotices::roleChanged($workspace, $userId, $role);
+        }
 
         session()->flash('flash.banner', __('socialhq_roles.flash.member_changed', [
             'name' => (string) User::query()->whereKey($userId)->value('name'),

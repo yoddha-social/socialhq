@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $account_id
  * @property string|null $workspace_id
  * @property string|null $actor_id
+ * @property string|null $actor_name
  * @property AccessEventAction $action
  * @property string|null $role_id
  * @property string|null $member_id
@@ -32,7 +33,7 @@ class AccessEvent extends Model
      *
      * @var list<string>
      */
-    protected $fillable = ['account_id', 'workspace_id', 'actor_id', 'action', 'role_id', 'member_id', 'data'];
+    protected $fillable = ['account_id', 'workspace_id', 'actor_id', 'actor_name', 'action', 'role_id', 'member_id', 'data'];
 
     protected function casts(): array
     {

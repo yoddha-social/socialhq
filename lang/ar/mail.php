@@ -155,7 +155,7 @@ return [
         'role' => 'تمت دعوتك بصفة <strong>:role</strong>.',
         'roles' => ['admin' => 'مشرف', 'member' => 'عضو', 'needs_approval' => 'عضو (منشوراته تحتاج إلى موافقة)'],
         'button' => 'قبول الدعوة',
-        'expiry' => 'تنتهي صلاحية هذه الدعوة خلال 7 أيام.',
+        'expiry' => 'تنتهي صلاحية هذه الدعوة خلال 14 يومًا.',
     ],
 
     'socialhq_access_requested' => [

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\SocialHq\Access;
 
 use App\Models\Account;
+use App\SocialHq\Members\AccessNotices;
+use App\SocialHq\Members\MemberApiKeys;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -85,7 +87,12 @@ final class RoleChanges
                 Roles::applyChange($locked);
             }
 
-            AccessLog::roleSaved($locked, AccessEventAction::RoleUpdated, $permissionsChanged ? $before : null, $nameBefore);
+            // Its people's API keys pause or work again with "Manage API keys" (roles audit R-19).
+            $hadKeys = in_array(Permission::ApiKeysManage, $before, true);
+            $hasKeys = $locked->grants(Permission::ApiKeysManage);
+            $apiKeys = $hadKeys === $hasKeys ? [] : MemberApiKeys::change($hadKeys, $hasKeys, MemberApiKeys::countForRole($locked));
+
+            AccessLog::roleSaved($locked, AccessEventAction::RoleUpdated, $permissionsChanged ? $before : null, $nameBefore, $apiKeys);
 
             return $locked;
         });
@@ -133,21 +140,31 @@ final class RoleChanges
 
     /**
      * Deletes a custom role. Its memberships and pending invites move to
-     * $moveTo first. Returns how many memberships moved.
+     * $moveTo first; each person moved gets a notice in the bell, and their
+     * API keys pause when $moveTo can't manage API keys (roles audit R-19).
+     * Returns how many memberships moved.
      */
     public static function delete(Role $role, ?Role $moveTo): int
     {
         abort_if($role->isBuiltIn(), 422, __('socialhq_roles.errors.built_in_delete'));
         abort_if($moveTo !== null && ($moveTo->account_id !== $role->account_id || $moveTo->is($role)), 422, __('socialhq_roles.errors.move_to_invalid'));
 
-        return DB::transaction(function () use ($role, $moveTo): int {
+        $movedMemberships = collect();
+
+        $moved = DB::transaction(function () use ($role, $moveTo, &$movedMemberships): int {
             $locked = Role::query()->lockForUpdate()->findOrFail($role->id);
             $moved = 0;
+            $apiKeys = [];
 
             // Accepted invites are history: they forget the role.
             DB::table('invites')->where('shq_role_id', $locked->id)->whereNotNull('accepted_at')->update(['shq_role_id' => null]);
 
             if ($moveTo !== null) {
+                $hadKeys = $locked->grants(Permission::ApiKeysManage);
+                $hasKeys = $moveTo->grants(Permission::ApiKeysManage);
+                $apiKeys = $hadKeys === $hasKeys ? [] : MemberApiKeys::change($hadKeys, $hasKeys, MemberApiKeys::countForRole($locked));
+                $movedMemberships = DB::table('user_workspace')->where('shq_role_id', $locked->id)->get(['user_id', 'workspace_id']);
+
                 $columns = Roles::membershipColumns($moveTo);
                 $moved = DB::table('user_workspace')->where('shq_role_id', $locked->id)->update($columns);
                 DB::table('invites')->where('shq_role_id', $locked->id)->update($columns);
@@ -163,9 +180,15 @@ final class RoleChanges
             );
 
             $locked->delete();
-            AccessLog::roleDeleted($locked, $moveTo, $moved);
+            AccessLog::roleDeleted($locked, $moveTo, $moved, $apiKeys);
 
             return $moved;
         });
+
+        if ($moveTo !== null) {
+            AccessNotices::rolesMoved($movedMemberships, $moveTo);
+        }
+
+        return $moved;
     }
 }

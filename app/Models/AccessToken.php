@@ -133,6 +133,23 @@ class AccessToken extends Token
     }
 
     /**
+     * Social HQ: REST API keys that work whenever their person's role allows
+     * API keys (roles audit R-19): not revoked and not expired.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeLiveApiKey(Builder $query): Builder
+    {
+        return $query
+            ->where('oauth_access_tokens.revoked', false)
+            ->where(fn (Builder $expires): Builder => $expires
+                ->whereNull('oauth_access_tokens.expires_at')
+                ->orWhere('oauth_access_tokens.expires_at', '>', now()))
+            ->personalAccessApiKey();
+    }
+
+    /**
      * Whether this token was issued by a live personal-access client (REST API keys).
      */
     public function isPersonalAccessToken(): bool

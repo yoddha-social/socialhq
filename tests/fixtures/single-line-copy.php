@@ -653,4 +653,15 @@ return [
     'welcome.personas.startup' => 10,
     'welcome.software.none' => 28,
     'welcome.software.other' => 7,
+    // Settings › Members (roles audit 2026-12-01): English in every locale, socialhq_members.php.
+    'socialhq_members.add.open' => 18,
+    'socialhq_members.add.submit' => 16,
+    'socialhq_members.invite.compare' => 13,
+    'socialhq_members.invite.open' => 13,
+    'socialhq_members.invite.submit' => 11,
+    'socialhq_members.invites.expired' => 7,
+    'socialhq_members.invites.resend' => 6,
+    'socialhq_members.remove.submit' => 25,
+    'socialhq_members.upgrade.dismiss' => 6,
+    'socialhq_members.upgrade.review' => 13,
 ];

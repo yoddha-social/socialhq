@@ -155,7 +155,7 @@ return [
         'role' => 'Você foi convidado como <strong>:role</strong>.',
         'roles' => ['admin' => 'Administrador', 'member' => 'Membro', 'needs_approval' => 'Membro (posts precisam de aprovação)'],
         'button' => 'Aceitar convite',
-        'expiry' => 'Este convite expira em 7 dias.',
+        'expiry' => 'Este convite expira em 14 dias.',
     ],
 
     'socialhq_access_requested' => [

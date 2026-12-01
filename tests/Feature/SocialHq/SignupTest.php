@@ -466,8 +466,8 @@ test('when no account can take sign-ups, sign-up stays closed and the log says w
         ->once();
 });
 
-test('an invite id that no longer exists does not let a sign-up skip approval', function () {
-    $this->withSession(['pending_invite_id' => (string) Str::uuid()]);
+test('an invite link that opens nothing does not let a sign-up skip approval', function () {
+    $this->withSession(['pending_invite_token' => Str::random(48)]);
 
     signUp('asha@acme.test')->assertSessionHasNoErrors();
 
@@ -625,6 +625,6 @@ test('an invite someone already accepted does not let a sign-up skip the allow l
         'email' => 'guest@elsewhere.test',
         'password' => strongPassword(),
         'locale' => 'en',
-        'invite' => $invite->id,
+        'invite' => $invite->token,
     ])->assertSessionHasErrors(['email' => __('socialhq.signup.not_allowed')]);
 });

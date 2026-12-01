@@ -150,7 +150,7 @@ test('google registration with an invite param completes it instead of creating 
     ]);
 
     $this->get(route('auth.google.redirect', [
-        'invite' => $invite->id,
+        'invite' => $invite->token,
     ]));
 
     $socialiteUser = (new SocialiteUser)->setRaw(['email_verified' => true]);
@@ -194,7 +194,7 @@ test('google login with a pending invite sends an existing user there instead of
     $existingUser = User::factory()->create(['email' => 'existing-invited@example.com']);
 
     $this->get(route('auth.google.redirect', [
-        'invite' => $invite->id,
+        'invite' => $invite->token,
     ]));
 
     $socialiteUser = (new SocialiteUser)->setRaw(['email_verified' => true]);
@@ -231,7 +231,7 @@ test('github registration with an invite param completes it instead of creating 
     ]);
 
     $this->get(route('auth.github.redirect', [
-        'invite' => $invite->id,
+        'invite' => $invite->token,
     ]));
 
     $socialiteUser = (new SocialiteUser)->setRaw(['email_verified' => true]);
@@ -273,7 +273,7 @@ test('github login with a pending invite sends an existing user there instead of
     $existingUser = User::factory()->create(['email' => 'gh-existing-invited@example.com']);
 
     $this->get(route('auth.github.redirect', [
-        'invite' => $invite->id,
+        'invite' => $invite->token,
     ]));
 
     $socialiteUser = (new SocialiteUser)->setRaw(['email_verified' => true]);
@@ -309,7 +309,7 @@ test('google registration rejects an invite issued to a different email and crea
         'workspaces' => [$workspace->id],
     ]);
 
-    $this->get(route('auth.google.redirect', ['invite' => $invite->id]));
+    $this->get(route('auth.google.redirect', ['invite' => $invite->token]));
 
     $socialiteUser = (new SocialiteUser)->setRaw(['email_verified' => true]);
     $socialiteUser->map([
@@ -346,7 +346,7 @@ test('github registration rejects an invite issued to a different email and crea
         'workspaces' => [$workspace->id],
     ]);
 
-    $this->get(route('auth.github.redirect', ['invite' => $invite->id]));
+    $this->get(route('auth.github.redirect', ['invite' => $invite->token]));
 
     $socialiteUser = (new SocialiteUser)->setRaw(['email_verified' => true]);
     $socialiteUser->map([
@@ -386,7 +386,7 @@ test('a stale invite id from an aborted oauth attempt does not leak into a later
     // First attempt starts with an invite param, but the round-trip is
     // abandoned before the callback ever runs — the invite id is already in
     // session at this point.
-    $this->get(route('auth.google.redirect', ['invite' => $invite->id]));
+    $this->get(route('auth.google.redirect', ['invite' => $invite->token]));
 
     // A later, unrelated "Sign in with Google" attempt carries no invite param.
     $this->get(route('auth.google.redirect'));
@@ -453,7 +453,7 @@ test('google registration succeeds in self-hosted mode with an invite param', fu
         'workspaces' => [$workspace->id],
     ]);
 
-    $this->get(route('auth.google.redirect', ['invite' => $invite->id]));
+    $this->get(route('auth.google.redirect', ['invite' => $invite->token]));
 
     $socialiteUser = (new SocialiteUser)->setRaw(['email_verified' => true]);
     $socialiteUser->map([
@@ -533,7 +533,7 @@ test('github registration succeeds in self-hosted mode with an invite param', fu
         'workspaces' => [$workspace->id],
     ]);
 
-    $this->get(route('auth.github.redirect', ['invite' => $invite->id]));
+    $this->get(route('auth.github.redirect', ['invite' => $invite->token]));
 
     $socialiteUser = (new SocialiteUser)->setRaw(['email_verified' => true]);
     $socialiteUser->map([

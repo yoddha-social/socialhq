@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\SocialHq\Access;
 
-use App\Actions\AccessToken\RevokeWorkspaceApiKeys;
 use App\Models\Workspace;
 use App\SocialHq\Approval\ApprovalRules;
+use App\SocialHq\Members\MemberApiKeys;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -115,8 +115,9 @@ final class Roles
 
     /**
      * Gives a member of the workspace this role, and logs the change. Their
-     * API keys for the workspace stop working when the role can't manage
-     * API keys.
+     * API keys for the workspace pause while the role can't manage API keys
+     * (WorkspacePolicy::useApiKeys refuses them on every request) and work
+     * again once it can; the log counts the keys paused or resumed.
      *
      * The role is read again under a shared lock: a change to what it grants
      * (RoleChanges::update(), which locks it for update) then waits for this
@@ -132,7 +133,7 @@ final class Roles
                 ->where('workspace_id', $workspace->id)
                 ->where('user_id', $userId)
                 ->lockForUpdate()
-                ->first(['shq_role_id']);
+                ->first(['shq_role_id', 'is_admin']);
 
             if ($membership === null) {
                 return;
@@ -143,20 +144,24 @@ final class Roles
                 ->where('user_id', $userId)
                 ->update([...self::membershipColumns($current), 'updated_at' => now()]);
 
-            if (! $current->grants(Permission::ApiKeysManage)) {
-                RevokeWorkspaceApiKeys::forUserOnWorkspace($userId, $workspace);
-            }
-
             if ($membership->shq_role_id !== $current->id) {
                 $from = $membership->shq_role_id === null ? null : Role::query()->find($membership->shq_role_id);
-                AccessLog::memberRoleChanged($workspace, $userId, $from, $current);
+                // A membership without a role kept what its flags gave: an admin held every permission.
+                $before = $from?->grants(Permission::ApiKeysManage) ?? (bool) $membership->is_admin;
+                $after = $current->grants(Permission::ApiKeysManage);
+                $apiKeys = $before === $after || $userId === $workspace->account?->owner_id
+                    ? []
+                    : MemberApiKeys::change($before, $after, MemberApiKeys::count($userId, $workspace->id));
+
+                AccessLog::memberRoleChanged($workspace, $userId, $from, $current, $apiKeys);
             }
         });
     }
 
     /**
      * After a role's permissions changed: rewrite the mirrors of everyone who
-     * has it, and stop the API keys of those who no longer may hold them.
+     * has it, and of its pending invites. API keys aren't touched: they work
+     * while the role has "Manage API keys" (WorkspacePolicy::useApiKeys).
      */
     public static function applyChange(Role $role): void
     {
@@ -165,26 +170,5 @@ final class Roles
 
         DB::table('user_workspace')->where('shq_role_id', $role->id)->update($columns);
         DB::table('invites')->where('shq_role_id', $role->id)->update($columns);
-
-        if ($role->grants(Permission::ApiKeysManage)) {
-            return;
-        }
-
-        DB::table('user_workspace')
-            ->where('shq_role_id', $role->id)
-            ->select(['user_id', 'workspace_id'])
-            ->orderBy('user_id')
-            ->orderBy('workspace_id')
-            ->chunk(200, function (Collection $memberships): void {
-                $workspaces = Workspace::query()->whereIn('id', $memberships->pluck('workspace_id')->unique()->all())->get()->keyBy('id');
-
-                foreach ($memberships as $membership) {
-                    $workspace = $workspaces->get($membership->workspace_id);
-
-                    if ($workspace !== null) {
-                        RevokeWorkspaceApiKeys::forUserOnWorkspace($membership->user_id, $workspace);
-                    }
-                }
-            });
     }
 }

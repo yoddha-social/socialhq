@@ -12,19 +12,20 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Carries the invite id across the OAuth round-trip via session, mirroring
- * PreservesAttributionParameters.
+ * Carries the invite link's secret across the OAuth round-trip via session,
+ * mirroring PreservesAttributionParameters. Social HQ: the secret, never the
+ * invite's id (roles audit R-1).
  */
 trait PreservesInvite
 {
     private function storeInvite(Request $request): void
     {
-        $request->session()->put('oauth_invite_id', $request->string('invite')->toString());
+        $request->session()->put('oauth_invite_token', $request->string('invite')->toString());
     }
 
     private function retrieveInvite(): ?string
     {
-        return session()->pull('oauth_invite_id');
+        return session()->pull('oauth_invite_token');
     }
 
     /**
@@ -33,7 +34,7 @@ trait PreservesInvite
      */
     private function resolveInviteForRegistration(): ?Invite
     {
-        $invite = Invite::fromId($this->retrieveInvite());
+        $invite = Invite::findOpenByToken($this->retrieveInvite());
 
         if ((bool) config('trypost.self_hosted') && ! $invite && ! SignupRules::isOpen() && ! CompanyRequests::enabled()) {
             throw new NotFoundHttpException;

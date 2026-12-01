@@ -41,6 +41,8 @@ class NoticePresenter
             'channel' => (string) data_get($data, 'channel', ''),
             'actor' => (string) data_get($data, 'actor', ''),
             'count' => (string) data_get($data, 'count', 0),
+            'workspace' => (string) data_get($data, 'workspace', ''),
+            'role' => (string) data_get($data, 'role', ''),
         ];
 
         return [
@@ -65,6 +67,9 @@ class NoticePresenter
             NoticeKind::PostFailed, NoticeKind::PostRejected => data_get($data, 'reason') ?: data_get($data, 'excerpt', ''),
             NoticeKind::PostNote => data_get($data, 'note', ''),
             NoticeKind::ChannelDisconnected, NoticeKind::PostsAtRisk, NoticeKind::ChannelConnected => __("socialhq.notices.kinds.{$notice->kind->value}.body"),
+            NoticeKind::RoleChanged, NoticeKind::WorkspaceAdded, NoticeKind::WorkspaceRemoved => filled(data_get($data, 'actor'))
+                ? __("socialhq.notices.kinds.{$notice->kind->value}.body", ['actor' => (string) data_get($data, 'actor')])
+                : '',
             default => data_get($data, 'excerpt', ''),
         };
     }
@@ -87,6 +92,7 @@ class NoticePresenter
             NoticeKind::PostsAtRisk => [self::action('review', route('app.workspace.channels'))],
             NoticeKind::ApprovalRequested => $hasPost ? [self::action('review', route('socialhq.inbox'))] : [],
             NoticeKind::PostApproved, NoticeKind::PostRejected, NoticeKind::PostNote => $openPost,
+            NoticeKind::RoleChanged, NoticeKind::WorkspaceAdded, NoticeKind::WorkspaceRemoved => [],
         };
     }
 

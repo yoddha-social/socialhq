@@ -155,7 +155,7 @@ return [
         'role' => '<strong>:role</strong> olarak davet edildin.',
         'roles' => ['admin' => 'Yönetici', 'member' => 'Üye', 'needs_approval' => 'Üye (gönderileri onay gerektirir)'],
         'button' => 'Daveti kabul et',
-        'expiry' => 'Bu davet 7 gün içinde sona erer.',
+        'expiry' => 'Bu davet 14 gün içinde sona erer.',
     ],
 
     'socialhq_access_requested' => [

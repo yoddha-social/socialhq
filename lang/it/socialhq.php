@@ -644,6 +644,19 @@ return [
                 'title' => ':channel is connected',
                 'body' => 'Its owner connected it through the link you sent.',
             ],
+            // Someone's access to a workspace changed (roles audit 2026-12-01).
+            'role_changed' => [
+                'title' => 'Your role in :workspace is now :role',
+                'body' => ':actor changed it.',
+            ],
+            'workspace_added' => [
+                'title' => 'You were added to :workspace as :role',
+                'body' => ':actor added you. Switch to it from the workspace menu.',
+            ],
+            'workspace_removed' => [
+                'title' => 'You were removed from :workspace',
+                'body' => ':actor removed you. Your other workspaces stay as they are.',
+            ],
         ],
         'actions' => [
             'open_channel' => 'Open channel',

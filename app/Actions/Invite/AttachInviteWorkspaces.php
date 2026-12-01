@@ -7,6 +7,7 @@ namespace App\Actions\Invite;
 use App\Models\Invite;
 use App\Models\User;
 use App\Models\Workspace;
+use App\SocialHq\Access\AccessLog;
 use App\SocialHq\Access\BuiltInRole;
 use App\SocialHq\Access\Role;
 use App\SocialHq\Access\Roles;
@@ -16,17 +17,23 @@ class AttachInviteWorkspaces
 {
     /**
      * @param  Collection<int, Workspace>  $workspaces
+     * @return int how many workspaces the user joined (Social HQ)
      */
-    public static function execute(User $user, Invite $invite, Collection $workspaces): void
+    public static function execute(User $user, Invite $invite, Collection $workspaces): int
     {
+        $joined = 0;
+
         foreach ($workspaces as $workspace) {
             $alreadyMember = $workspace->members()
                 ->where('users.id', $user->id)
                 ->exists();
 
             if (! $alreadyMember) {
-                // Social HQ: the invite's role, or the built-in role matching its flags.
-                $workspace->members()->attach($user->id, Roles::membershipColumns(self::roleFor($invite, $workspace)));
+                // Social HQ: the invite's role, or the built-in role matching its flags; the access history notes the join (R-27).
+                $role = self::roleFor($invite, $workspace);
+                $workspace->members()->attach($user->id, Roles::membershipColumns($role));
+                AccessLog::inviteAccepted($workspace, $user, $role, $invite->email);
+                $joined++;
             }
 
             // Accept often switches account_id while an old personal workspace is
@@ -36,6 +43,8 @@ class AttachInviteWorkspaces
                 $user->refresh();
             }
         }
+
+        return $joined;
     }
 
     /**

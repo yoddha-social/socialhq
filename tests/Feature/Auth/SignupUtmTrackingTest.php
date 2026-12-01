@@ -178,13 +178,13 @@ test('invitation registration redirects to the invite page instead of app.welcom
         'workspaces' => [$workspace->id],
     ]);
 
-    $this->get(route('register', ['utm_source' => 'email', 'invite' => $invite->id]));
+    $this->get(route('register', ['utm_source' => 'email', 'invite' => $invite->token]));
 
     $this->post(route('register.store'), [
         'name' => 'Invited User',
         'email' => 'invited@example.com',
         'password' => strongPassword(),
-        'invite' => $invite->id,
+        'invite' => $invite->token,
         'locale' => 'en',
     ])
         ->assertRedirect(route('app.invites.show', $invite));

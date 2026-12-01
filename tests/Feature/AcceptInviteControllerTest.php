@@ -50,7 +50,7 @@ test('show invite displays invite details for guest when not self_hosted', funct
         ->component('auth/AcceptInvite', false)
         ->where('expired', false)
         ->has('invite')
-        ->where('invite.id', $invite->id)
+        ->where('invite.token', $invite->token)
         ->where('invite.email', 'newuser@example.com')
         ->where('invite.workspace.name', $this->workspace->name)
         ->missing('invite.account')
@@ -74,7 +74,7 @@ test('show invite displays invite details for guest when self_hosted (page rende
         ->component('auth/AcceptInvite', false)
         ->where('expired', false)
         ->has('invite')
-        ->where('invite.id', $invite->id)
+        ->where('invite.token', $invite->token)
     );
 });
 
@@ -123,10 +123,48 @@ test('show invite marks expired when workspace is gone without mutating on GET',
     expect(Invite::find($invite->id))->not->toBeNull();
 });
 
-test('show invite returns 404 for non-existent invite', function () {
-    $response = $this->get(route('app.invites.show', 'non-existent-uuid'));
+test('a link whose secret opens no invite says it doesn’t work', function () {
+    $this->get(route('app.invites.show', ['invite' => 'non-existent-secret']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('auth/AcceptInvite')
+            ->where('state', 'unknown')
+            ->where('invite', null));
+});
 
-    $response->assertNotFound();
+test('an invite’s id is not a link to it (roles audit R-1)', function () {
+    $invite = Invite::factory()->create([
+        'account_id' => $this->account->id,
+        'invited_by' => $this->owner->id,
+        'workspaces' => [$this->workspace->id],
+    ]);
+
+    $this->get(route('app.invites.show', ['invite' => $invite->id]))
+        ->assertInertia(fn ($page) => $page->where('state', 'unknown')->where('invite', null));
+});
+
+test('an expired invite says so and who can send it again, and can’t be accepted', function () {
+    $user = User::factory()->create(['email' => 'late@example.com']);
+    $invite = Invite::factory()->expired()->create([
+        'account_id' => $this->account->id,
+        'invited_by' => $this->owner->id,
+        'email' => 'late@example.com',
+        'workspaces' => [$this->workspace->id],
+    ]);
+
+    $this->get(route('app.invites.show', $invite))
+        ->assertInertia(fn ($page) => $page
+            ->where('state', 'expired')
+            ->where('inviter', $this->owner->name)
+            ->where('workspaceName', $this->workspace->name)
+            ->where('invite', null));
+
+    $this->actingAs($user)->post(route('app.invites.accept', $invite))
+        ->assertRedirect(route('app.invites.show', $invite))
+        ->assertSessionHas('flash.banner', __('socialhq_members.invites.link.expired_flash'));
+
+    expect($this->workspace->members()->whereKey($user->id)->exists())->toBeFalse()
+        ->and($invite->fresh()->accepted_at)->toBeNull();
 });
 
 test('accept invite requires authentication', function () {
@@ -229,8 +267,9 @@ test('accept invite handles already member of account', function () {
 
     $response = $this->actingAs($user)->post(route('app.invites.accept', $invite));
 
+    // Social HQ: someone of the company joining another workspace has accepted an invite (roles audit R-7).
     $response->assertRedirect(route('app.calendar'));
-    $response->assertSessionHas('flash.bannerStyle', 'info');
+    $response->assertSessionHas('flash.bannerStyle', 'success');
 
     // Invite should be marked as accepted
     $invite->refresh();
@@ -239,6 +278,17 @@ test('accept invite handles already member of account', function () {
     // Still attach missing workspace memberships for users already on the account.
     expect($this->workspace->members()->where('user_id', $user->id)->exists())->toBeTrue();
     expect($user->fresh()->current_workspace_id)->toBe($this->workspace->id);
+
+    // An invite to where they already are changes nothing and says so.
+    $again = Invite::factory()->create([
+        'account_id' => $this->account->id,
+        'invited_by' => $this->owner->id,
+        'email' => 'invitee@example.com',
+        'workspaces' => [$this->workspace->id],
+    ]);
+
+    $this->actingAs($user->fresh())->post(route('app.invites.accept', $again))
+        ->assertSessionHas('flash.bannerStyle', 'info');
 });
 
 test('accept invite rejects invites whose workspaces were deleted', function () {

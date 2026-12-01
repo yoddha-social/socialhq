@@ -155,7 +155,7 @@ return [
         'role' => '<strong>:role</strong> として招待されました。',
         'roles' => ['admin' => '管理者', 'member' => 'メンバー', 'needs_approval' => 'メンバー（投稿は承認が必要）'],
         'button' => '招待を承認',
-        'expiry' => 'この招待は 7 日間有効です。',
+        'expiry' => 'この招待は 14 日間有効です。',
     ],
 
     'socialhq_access_requested' => [

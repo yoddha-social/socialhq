@@ -155,7 +155,7 @@ return [
         'role' => 'Je bent uitgenodigd als <strong>:role</strong>.',
         'roles' => ['admin' => 'Beheerder', 'member' => 'Lid', 'needs_approval' => 'Lid (berichten vereisen goedkeuring)'],
         'button' => 'Uitnodiging accepteren',
-        'expiry' => 'Deze uitnodiging verloopt over 7 dagen.',
+        'expiry' => 'Deze uitnodiging verloopt over 14 dagen.',
     ],
 
     'socialhq_access_requested' => [

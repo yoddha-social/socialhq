@@ -43,6 +43,7 @@ use App\SocialHq\Knowledge\Look\LogoStorage;
 use App\SocialHq\Knowledge\Search\KnowledgeSearch;
 use App\SocialHq\Knowledge\Search\LexicalKnowledgeSearch;
 use App\SocialHq\Knowledge\TryPostPromptFocus;
+use App\SocialHq\Members\RecordExpiredInvitesCommand;
 use App\SocialHq\Notices\Notice;
 use App\SocialHq\Notices\NoticeCreated;
 use App\SocialHq\Plan\ItemPosts;
@@ -132,7 +133,7 @@ class SocialHqServiceProvider extends ServiceProvider
         AiUsageLogging::register($this->app);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([AiRoutesCommand::class, AiSyncCommand::class, CreateCompanyCommand::class, ImportEventsCommand::class, PruneAiGraphicResultsCommand::class, PruneCalendarUploadsCommand::class, PruneGoneChannelInsightsCommand::class, PlatformAdminCommand::class, SecretsKeyCommand::class, SecretsReencryptCommand::class]);
+            $this->commands([AiRoutesCommand::class, AiSyncCommand::class, CreateCompanyCommand::class, ImportEventsCommand::class, PruneAiGraphicResultsCommand::class, PruneCalendarUploadsCommand::class, PruneGoneChannelInsightsCommand::class, PlatformAdminCommand::class, RecordExpiredInvitesCommand::class, SecretsKeyCommand::class, SecretsReencryptCommand::class]);
         }
 
         // Provider keys are write-only: never flashed back as old input after a
@@ -255,5 +256,8 @@ class SocialHqServiceProvider extends ServiceProvider
         Broadcast::channel(NoticeCreated::channelFor('{userId}'), fn (User $user, string $userId): bool => $user->id === $userId);
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command('model:prune', ['--model' => [Notice::class, ConnectInvite::class]])->daily());
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command(PruneAiGraphicResultsCommand::class)->daily()->withoutOverlapping());
+
+        // Invites last 14 days; the access history notes each one that expired (roles audit R-27).
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command(RecordExpiredInvitesCommand::class)->hourly()->withoutOverlapping());
     }
 }

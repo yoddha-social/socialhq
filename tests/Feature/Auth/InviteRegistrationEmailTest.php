@@ -28,11 +28,11 @@ beforeEach(function () {
 test('register page receives the invite id', function () {
     $this->get(route('register', [
         'email' => 'invitee@example.com',
-        'invite' => $this->invite->id,
+        'invite' => $this->invite->token,
     ]))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->where('invite', $this->invite->id)
+            ->where('invite', $this->invite->token)
             ->where('email', 'invitee@example.com')
         );
 });
@@ -43,7 +43,7 @@ test('invite registration rejects a different email than the invite', function (
         'email' => 'other@example.com',
         'password' => strongPassword(),
         'password_confirmation' => strongPassword(),
-        'invite' => $this->invite->id,
+        'invite' => $this->invite->token,
         'locale' => 'en',
     ])->assertSessionHasErrors('email');
 
@@ -56,7 +56,7 @@ test('invite registration allows the invited email', function () {
         'email' => 'invitee@example.com',
         'password' => strongPassword(),
         'password_confirmation' => strongPassword(),
-        'invite' => $this->invite->id,
+        'invite' => $this->invite->token,
         'locale' => 'en',
     ])->assertRedirect(route('app.invites.show', $this->invite));
 

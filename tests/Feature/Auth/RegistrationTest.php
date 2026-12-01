@@ -117,7 +117,7 @@ test('new users registering via invite have verified email automatically', funct
         'name' => 'Test User',
         'email' => 'test@example.com',
         'password' => strongPassword(),
-        'invite' => $invite->id,
+        'invite' => $invite->token,
         'locale' => 'en',
     ]);
 
@@ -153,7 +153,7 @@ test('register page renders when self_hosted but session has pending invite', fu
     $invite = createTestInvite('invitee@example.com');
 
     $response = $this
-        ->withSession(['pending_invite_id' => $invite->id])
+        ->withSession(['pending_invite_token' => $invite->token])
         ->get(route('register'));
 
     $response->assertOk();
@@ -163,17 +163,17 @@ test('register page renders when self_hosted with invite query param and persist
     config()->set('trypost.self_hosted', true);
     $invite = createTestInvite('invitee@example.com');
 
-    $response = $this->get(route('register', ['invite' => $invite->id]));
+    $response = $this->get(route('register', ['invite' => $invite->token]));
 
     $response->assertOk();
-    $response->assertSessionHas('pending_invite_id', $invite->id);
+    $response->assertSessionHas('pending_invite_token', $invite->token);
 });
 
-test('signup clears pending_invite_id from session', function () {
+test('signup clears pending_invite_token from session', function () {
     config()->set('trypost.self_hosted', true);
     $invite = createTestInvite('invitee@example.com');
 
-    $this->withSession(['pending_invite_id' => $invite->id])
+    $this->withSession(['pending_invite_token' => $invite->token])
         ->post(route('register.store'), [
             'name' => 'Invitee',
             'email' => 'invitee@example.com',
@@ -181,7 +181,7 @@ test('signup clears pending_invite_id from session', function () {
             'locale' => 'en',
         ]);
 
-    expect(session('pending_invite_id'))->toBeNull();
+    expect(session('pending_invite_token'))->toBeNull();
     expect(User::where('email', 'invitee@example.com')->exists())->toBeTrue();
 });
 
@@ -189,7 +189,7 @@ test('register POST passes when self_hosted with invite query param even without
     config()->set('trypost.self_hosted', true);
     $invite = createTestInvite('invitee@example.com');
 
-    $response = $this->post(route('register.store', ['invite' => $invite->id]), [
+    $response = $this->post(route('register.store', ['invite' => $invite->token]), [
         'name' => 'Invitee',
         'email' => 'invitee@example.com',
         'password' => strongPassword(),
@@ -204,7 +204,7 @@ test('register works normally when not self_hosted even with pending invite in s
     config()->set('trypost.self_hosted', false);
 
     $response = $this
-        ->withSession(['pending_invite_id' => 'invite-abc'])
+        ->withSession(['pending_invite_token' => 'invite-abc'])
         ->post(route('register.store'), [
             'name' => 'Invitee',
             'email' => 'invitee@example.com',
@@ -215,5 +215,5 @@ test('register works normally when not self_hosted even with pending invite in s
     $response->assertSessionHasNoErrors();
     expect(User::where('email', 'invitee@example.com')->exists())->toBeTrue();
     // Cleared regardless of mode, since signup consumes the marker.
-    expect(session('pending_invite_id'))->toBeNull();
+    expect(session('pending_invite_token'))->toBeNull();
 });

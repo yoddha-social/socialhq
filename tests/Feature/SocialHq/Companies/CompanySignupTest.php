@@ -320,10 +320,10 @@ test('an invited person registers with an empty account, can\'t create workspace
     ]);
 
     // The company field hides itself when the page has an invite.
-    $this->get(route('register', ['invite' => $invite->id]))
-        ->assertInertia(fn ($page) => $page->where('invite', $invite->id));
+    $this->get(route('register', ['invite' => $invite->token]))
+        ->assertInertia(fn ($page) => $page->where('invite', $invite->token));
 
-    registerForCompany('ravi@elsewhere.test', null, ['invite' => $invite->id])->assertSessionHasNoErrors();
+    registerForCompany('ravi@elsewhere.test', null, ['invite' => $invite->token])->assertSessionHasNoErrors();
     $user = User::query()->where('email', 'ravi@elsewhere.test')->firstOrFail();
 
     expect(Company::query()->where('account_id', $user->account_id)->exists())->toBeFalse()
@@ -387,7 +387,7 @@ function openInviteLinkInSession(object $test): Invite
         'workspaces' => [$test->teamWorkspace->id],
     ]);
 
-    $test->get(route('register', ['invite' => $invite->id]))->assertOk()->assertSessionHas('pending_invite_id', $invite->id);
+    $test->get(route('register', ['invite' => $invite->token]))->assertOk()->assertSessionHas('pending_invite_token', $invite->token);
 
     return $invite;
 }
@@ -438,7 +438,7 @@ test('a google or github sign-up with someone else\'s invite in the session stil
     ]);
     $provider === 'google' ? googleSignsUp('mina@himaltea.test') : githubSignsUp('mina@himaltea.test');
 
-    $this->withSession(['pending_invite_id' => $invite->id])->get(route("auth.{$provider}.callback"))->assertRedirect();
+    $this->withSession(['pending_invite_token' => $invite->token])->get(route("auth.{$provider}.callback"))->assertRedirect();
 
     $user = User::query()->where('email', 'mina@himaltea.test')->firstOrFail();
 

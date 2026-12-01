@@ -155,7 +155,7 @@ return [
         'role' => 'Du wurdest als <strong>:role</strong> eingeladen.',
         'roles' => ['admin' => 'Admin', 'member' => 'Mitglied', 'needs_approval' => 'Mitglied (Beiträge brauchen Freigabe)'],
         'button' => 'Einladung annehmen',
-        'expiry' => 'Diese Einladung läuft in 7 Tagen ab.',
+        'expiry' => 'Diese Einladung läuft in 14 Tagen ab.',
     ],
 
     'socialhq_access_requested' => [

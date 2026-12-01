@@ -155,7 +155,7 @@ return [
         'role' => 'Sei stato invitato come <strong>:role</strong>.',
         'roles' => ['admin' => 'Amministratore', 'member' => 'Membro', 'needs_approval' => 'Membro (i post richiedono approvazione)'],
         'button' => 'Accetta invito',
-        'expiry' => 'Questo invito scade tra 7 giorni.',
+        'expiry' => 'Questo invito scade tra 14 giorni.',
     ],
 
     'socialhq_access_requested' => [

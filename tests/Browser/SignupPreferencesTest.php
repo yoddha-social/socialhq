@@ -153,14 +153,14 @@ test('the register page opened from an invite sends the browser language with th
         'workspaces' => [$workspace->id],
     ]);
 
-    $page = visit(route('register', ['invite' => $invite->id, 'email' => 'invitee-browser@example.com']))->withLocale('pt-BR');
+    $page = visit(route('register', ['invite' => $invite->token, 'email' => 'invitee-browser@example.com']))->withLocale('pt-BR');
     waitForState($page, '@register-locale', "element.value !== ''");
 
     $page->assertValue('@register-locale', 'pt-BR');
 
     foreach (['@social-login-google', '@social-login-github'] as $button) {
         expect(Uri::of($page->attribute($button, 'href'))->query()->all())
-            ->toMatchArray(['invite' => $invite->id, 'locale' => 'pt-BR']);
+            ->toMatchArray(['invite' => $invite->token, 'locale' => 'pt-BR']);
     }
 
     $page->assertNoJavaScriptErrors();

@@ -216,6 +216,19 @@ class Notices
     }
 
     /**
+     * Someone's access to a workspace changed: their role there, or they were
+     * added or removed (App\SocialHq\Members\AccessNotices). Always shown: no
+     * switch turns it off. It lands in $listedIn, the workspace whose bell
+     * they see now, and names the workspace it is about.
+     *
+     * @param  array{workspace: string, role?: string|null, actor?: string|null}  $data
+     */
+    public static function accessChanged(User $user, NoticeKind $kind, string $listedIn, array $data): void
+    {
+        self::record($user, $kind, $listedIn, $data);
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     private static function record(User $user, NoticeKind $kind, string $workspaceId, array $data, ?string $postId = null, ?string $accountId = null): void

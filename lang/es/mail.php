@@ -155,7 +155,7 @@ return [
         'role' => 'Te han invitado como <strong>:role</strong>.',
         'roles' => ['admin' => 'Administrador', 'member' => 'Miembro', 'needs_approval' => 'Miembro (sus publicaciones necesitan aprobación)'],
         'button' => 'Aceptar invitación',
-        'expiry' => 'Esta invitación caduca en 7 días.',
+        'expiry' => 'Esta invitación caduca en 14 días.',
     ],
 
     'socialhq_access_requested' => [

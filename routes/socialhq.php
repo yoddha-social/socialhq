@@ -84,6 +84,7 @@ Route::middleware('auth')->prefix('socialhq')->name('socialhq.')->group(function
         require __DIR__.'/socialhq/ai.php';
         require __DIR__.'/socialhq/ai-usage.php';
         require __DIR__.'/socialhq/notices.php';
+        require __DIR__.'/socialhq/members.php';
         // Roles (Settings › Members › Roles): who gives roles sees them, the
         // account owner changes what each one grants (App\SocialHq\Access).
         Route::get('roles', [RoleController::class, 'index'])->name('roles.index');

@@ -155,7 +155,7 @@ return [
         'role' => 'You\'ve been invited as <strong>:role</strong>.',
         'roles' => ['admin' => 'Admin', 'member' => 'Member', 'needs_approval' => 'Member (posts need approval)'],
         'button' => 'Accept Invite',
-        'expiry' => 'This invite expires in 7 days.',
+        'expiry' => 'This invite expires in 14 days.',
     ],
 
     'socialhq_access_requested' => [

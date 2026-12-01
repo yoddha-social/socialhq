@@ -14,4 +14,5 @@ test('invite results map to the expected flash banner and style', function (Resu
     'already member' => [Result::AlreadyMember, 'settings.members.flash.already_member', 'info'],
     'accepted' => [Result::Accepted, 'settings.members.flash.invite_accepted', 'success'],
     'declined' => [Result::Declined, 'settings.members.flash.invite_declined', 'info'],
+    'expired' => [Result::Expired, 'socialhq_members.invites.link.expired_flash', 'danger'],
 ]);

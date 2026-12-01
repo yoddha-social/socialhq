@@ -6,6 +6,8 @@ use App\Models\AccessToken;
 use App\Models\Invite;
 use App\Models\User;
 use App\Models\Workspace;
+use App\SocialHq\Access\AccessEvent;
+use App\SocialHq\Access\AccessEventAction;
 use App\SocialHq\Access\BuiltInRole;
 use App\SocialHq\Access\Permission;
 use App\SocialHq\Access\Role;
@@ -195,16 +197,33 @@ test('changing a role reaches everyone who has it at once', function () {
         ->and($invite->fresh()->only(['is_admin', 'requires_approval']))->toBe(['is_admin' => true, 'requires_approval' => true]);
 });
 
-test('a role that loses API keys stops its people’s keys', function () {
+test('a role that loses API keys pauses its people’s keys, and switching it back brings them back (R-19)', function () {
+    subscribeAccount($this->owner->account);
     $custom = Role::factory()->withPermissions([Permission::PostsCreate, Permission::ApiKeysManage])->create(['account_id' => $this->workspace->account_id]);
     $member = rolesTestMember($this->workspace, $custom);
-    passportToken($member, $this->workspace);
+    $token = passportToken($member, $this->workspace);
+    $callApi = function () use ($token) {
+        app('auth')->forgetGuards();
+
+        return $this->withHeaders(['Authorization' => "Bearer {$token}"])->getJson(route('api.workspace.show'));
+    };
 
     $this->actingAs($this->owner)
         ->put(route('socialhq.roles.update', $custom), ['permissions' => [Permission::PostsCreate]])
         ->assertSessionHasNoErrors();
 
-    expect(AccessToken::query()->where('user_id', $member->id)->where('revoked', false)->exists())->toBeFalse();
+    expect(AccessToken::query()->where('user_id', $member->id)->where('revoked', false)->count())->toBe(1);
+    $callApi()->assertForbidden();
+    expect(AccessEvent::query()->where('action', AccessEventAction::RoleUpdated)->latest('id')->value('data'))
+        ->toMatchArray(['api_keys' => ['paused' => 1]]);
+
+    $this->actingAs($this->owner)
+        ->put(route('socialhq.roles.update', $custom), ['permissions' => [Permission::PostsCreate, Permission::ApiKeysManage]])
+        ->assertSessionHasNoErrors();
+
+    $callApi()->assertOk();
+    expect(AccessEvent::query()->where('action', AccessEventAction::RoleUpdated)->latest('id')->value('data'))
+        ->toMatchArray(['api_keys' => ['resumed' => 1]]);
 });
 
 test('built-in roles keep their name, and Admin keeps every permission', function () {

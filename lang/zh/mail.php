@@ -155,7 +155,7 @@ return [
         'role' => '你被邀请的角色是 <strong>:role</strong>。',
         'roles' => ['admin' => '管理员', 'member' => '成员', 'needs_approval' => '成员（帖子需要审批）'],
         'button' => '接受邀请',
-        'expiry' => '该邀请 7 天后失效。',
+        'expiry' => '该邀请 14 天后失效。',
     ],
 
     'socialhq_access_requested' => [

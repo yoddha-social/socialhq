@@ -155,7 +155,7 @@ return [
         'role' => '<strong>:role</strong> 역할로 초대되었습니다.',
         'roles' => ['admin' => '관리자', 'member' => '멤버', 'needs_approval' => '멤버(게시물 승인 필요)'],
         'button' => '초대 수락',
-        'expiry' => '이 초대는 7일 후 만료됩니다.',
+        'expiry' => '이 초대는 14일 후 만료됩니다.',
     ],
 
     'socialhq_access_requested' => [

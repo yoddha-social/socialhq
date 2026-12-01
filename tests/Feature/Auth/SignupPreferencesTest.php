@@ -203,7 +203,7 @@ test('an invited email registration stores the language the register form sent',
         'name' => 'Invitee',
         'email' => 'invited-locale@example.com',
         'password' => strongPassword(),
-        'invite' => $invite->id,
+        'invite' => $invite->token,
         'locale' => 'pt-BR',
     ])->assertRedirect(route('app.invites.show', $invite, absolute: false));
 
@@ -213,7 +213,7 @@ test('an invited email registration stores the language the register form sent',
 test('an invited social signup stores the language sent to the OAuth start', function (string $network, string $driver) {
     $invite = signupPreferencesInvite("{$network}-invited-locale@example.com");
 
-    $this->get(route("auth.{$network}.redirect", ['invite' => $invite->id, 'locale' => 'pt-BR']));
+    $this->get(route("auth.{$network}.redirect", ['invite' => $invite->token, 'locale' => 'pt-BR']));
     signupPreferencesSocialite($driver, "{$network}-invited-locale", "{$network}-invited-locale@example.com");
 
     $this->get(route("auth.{$network}.callback"))->assertRedirect(route('app.invites.show', $invite, absolute: false));

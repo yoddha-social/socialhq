@@ -20,7 +20,8 @@ function workspaceInviteFor(string $workspaceName): Invite
 }
 
 test('workspace invite mail subject names the workspace, not the account', function () {
-    $mail = new WorkspaceInvite(workspaceInviteFor('Marketing'));
+    $invite = workspaceInviteFor('Marketing');
+    $mail = new WorkspaceInvite($invite, (string) $invite->token);
 
     expect($mail->envelope()->subject)->toBe("You've been invited to join Marketing");
 });
@@ -28,7 +29,7 @@ test('workspace invite mail subject names the workspace, not the account', funct
 test('workspace invite mail has correct content', function () {
     $invite = workspaceInviteFor('My Team');
 
-    $mail = new WorkspaceInvite($invite);
+    $mail = new WorkspaceInvite($invite, (string) $invite->token);
     $content = $mail->content();
 
     expect($content->view)->toBe('mail.workspace-invite');
@@ -38,13 +39,15 @@ test('workspace invite mail has correct content', function () {
     expect($content->with)->not->toHaveKey('accountName');
     expect($content->with['isAdmin'])->toBeFalse();
     expect($content->with['requiresApproval'])->toBeFalse();
-    expect($content->with['url'])->toBe(route('app.invites.show', $invite->id));
+    // Social HQ: the link carries the invite's secret, never its id (roles audit R-1).
+    expect($content->with['url'])->toBe(route('app.invites.show', ['invite' => $invite->token]))
+        ->and($content->with['url'])->not->toContain($invite->id);
 });
 
 test('workspace invite mail has no attachments', function () {
     $invite = Invite::factory()->create();
 
-    $mail = new WorkspaceInvite($invite);
+    $mail = new WorkspaceInvite($invite, (string) $invite->token);
 
     expect($mail->attachments())->toBeEmpty();
 });
@@ -52,7 +55,7 @@ test('workspace invite mail has no attachments', function () {
 test('workspace invite mail is queueable', function () {
     $invite = Invite::factory()->create();
 
-    $mail = new WorkspaceInvite($invite);
+    $mail = new WorkspaceInvite($invite, (string) $invite->token);
 
     expect($mail)->toBeInstanceOf(ShouldQueue::class);
 });
@@ -60,7 +63,7 @@ test('workspace invite mail is queueable', function () {
 test('footer has no manage-notifications or unsubscribe link — this is a transactional email, not preference-driven', function () {
     $invite = Invite::factory()->create();
 
-    $mail = new WorkspaceInvite($invite);
+    $mail = new WorkspaceInvite($invite, (string) $invite->token);
 
     $mail->assertDontSeeInHtml('Manage notifications');
     $mail->assertDontSeeInHtml('Unsubscribe');

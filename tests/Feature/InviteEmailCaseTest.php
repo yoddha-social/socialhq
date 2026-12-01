@@ -97,8 +97,11 @@ test('a user whose stored email differs in case declines the invite', function (
 
 test('registration through a legacy mixed-case invite accepts the lowercase email', function () {
     $inviteId = (string) Str::uuid();
+    $token = Str::random(Invite::TOKEN_LENGTH);
     DB::table('invites')->insert([
         'id' => $inviteId,
+        'token_hash' => Invite::hashToken($token),
+        'expires_at' => now()->addDay(),
         'account_id' => $this->account->id,
         'invited_by' => $this->owner->id,
         'email' => 'Bob@Acme.com',
@@ -112,7 +115,7 @@ test('registration through a legacy mixed-case invite accepts the lowercase emai
         'email' => 'bob@acme.com',
         'password' => strongPassword(),
         'password_confirmation' => strongPassword(),
-        'invite' => $inviteId,
+        'invite' => $token,
         'locale' => 'en',
     ])->assertSessionHasNoErrors();
 

@@ -61,7 +61,7 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        $request->session()->forget('pending_invite_id');
+        $request->session()->forget('pending_invite_token');
 
         if ($invite) {
             return redirect()->route('app.invites.show', $invite);

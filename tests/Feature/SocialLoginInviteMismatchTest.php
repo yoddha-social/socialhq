@@ -34,7 +34,7 @@ test('a google login whose email is not the invited one is sent to login with th
         'workspaces' => [$workspace->id],
     ]);
 
-    $this->get(route('auth.google.redirect', ['invite' => $invite->id]));
+    $this->get(route('auth.google.redirect', ['invite' => $invite->token]));
 
     $socialiteUser = (new SocialiteUser)->setRaw(['email_verified' => true]);
     $socialiteUser->map([

@@ -143,15 +143,32 @@ test('a member without Manage members changes nobody’s role', function () {
     expect(memberRolesTestRoleId($this->workspace, $member))->toBe($this->roles['viewer']->id);
 });
 
-test('losing API keys with a new role stops the member’s keys', function () {
+test('losing API keys with a new role pauses the member’s keys, and they work again with the switch back (R-19)', function () {
+    subscribeAccount($this->owner->account);
     $member = memberRolesTestMember($this->workspace, $this->roles['admin']);
-    passportToken($member, $this->workspace);
+    $token = passportToken($member, $this->workspace);
+    $callApi = function () use ($token) {
+        app('auth')->forgetGuards();
+
+        return $this->withHeaders(['Authorization' => "Bearer {$token}"])->getJson(route('api.workspace.show'));
+    };
 
     $this->actingAs($this->owner)
         ->put(route('app.members.update', $member), ['role_id' => $this->roles['manager']->id])
         ->assertSessionHasNoErrors();
 
-    expect(AccessToken::query()->where('user_id', $member->id)->where('revoked', false)->exists())->toBeFalse();
+    expect(AccessToken::query()->where('user_id', $member->id)->where('revoked', false)->count())->toBe(1);
+    $callApi()->assertForbidden();
+    expect(AccessEvent::query()->where('action', AccessEventAction::MemberRoleChanged)->where('member_id', $member->id)->latest('id')->value('data'))
+        ->toMatchArray(['api_keys' => ['paused' => 1]]);
+
+    $this->actingAs($this->owner)
+        ->put(route('app.members.update', $member), ['role_id' => $this->roles['admin']->id])
+        ->assertSessionHasNoErrors();
+
+    $callApi()->assertOk();
+    expect(AccessEvent::query()->where('action', AccessEventAction::MemberRoleChanged)->where('member_id', $member->id)->latest('id')->value('data'))
+        ->toMatchArray(['api_keys' => ['resumed' => 1]]);
 });
 
 test('an invite carries its role, and the person joins with it', function () {

@@ -79,7 +79,7 @@ test('login with a valid invite param redirects to the invite page instead of th
     $response = $this->post(route('login.store'), [
         'email' => $user->email,
         'password' => 'password',
-        'invite' => $invite->id,
+        'invite' => $invite->token,
         'locale' => 'en',
     ]);
 

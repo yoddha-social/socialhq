@@ -47,7 +47,8 @@ class AuthenticatedSessionController extends Controller
             }
         }
 
-        if ($invite = Invite::fromId($request->string('invite')->toString())) {
+        // Social HQ: the invite link's secret (roles audit R-1).
+        if ($invite = Invite::findByToken($request->string('invite')->toString())) {
             return redirect()->route('app.invites.show', $invite);
         }
 

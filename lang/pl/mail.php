@@ -155,7 +155,7 @@ return [
         'role' => 'Zaproszono Cię jako <strong>:role</strong>.',
         'roles' => ['admin' => 'Administrator', 'member' => 'Członek', 'needs_approval' => 'Członek (posty wymagają zatwierdzenia)'],
         'button' => 'Przyjmij zaproszenie',
-        'expiry' => 'To zaproszenie wygasa za 7 dni.',
+        'expiry' => 'To zaproszenie wygasa za 14 dni.',
     ],
 
     'socialhq_access_requested' => [

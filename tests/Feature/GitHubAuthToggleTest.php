@@ -85,7 +85,7 @@ test('register page still shares github auth enabled prop when self_hosted (via 
     ]);
 
     $response = $this
-        ->withSession(['pending_invite_id' => $invite->id])
+        ->withSession(['pending_invite_token' => $invite->token])
         ->get(route('register'));
 
     $response->assertOk();

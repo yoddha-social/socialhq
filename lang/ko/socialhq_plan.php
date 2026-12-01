@@ -56,10 +56,12 @@ return [
         'no_plan_title' => 'Nothing planned for :month yet',
         'no_plan_body' => 'Generate with AI drafts it from your events, brand and past posts. Or plan it yourself with Add item.',
         'no_plan_body_manual' => 'Plan it with Add item, or pick a day in the grid.',
+        'no_plan_body_member' => 'Someone who manages the plan adds its items.',
         'list_title' => 'Nothing planned for :month yet',
     ],
     'suggestions' => [
         'open' => 'AI suggestions to review: :count. Accept the ones you want, drop the rest.',
+        'open_member' => '{1} 1 AI suggestion is waiting for someone who manages the plan.|[0,*] :count AI suggestions are waiting for someone who manages the plan.',
         'accept_all' => 'Accept all',
     ],
     'summary' => [
@@ -154,6 +156,7 @@ return [
     'sheet' => [
         'add_title' => 'New item',
         'edit_title' => 'Edit item',
+        'details_title' => 'Item details',
         'description' => 'What to post, where and when. Copy and the brief come next, on the item\'s page.',
         'read_only' => 'Only someone who manages the plan changes an item’s details. Open the item to work on its copy or brief.',
         'open_item' => 'Open item',

@@ -963,7 +963,8 @@ return [
         'code' => 'Error :status',
         '403' => [
             'title' => "You don't have access to this page",
-            'description' => 'If you need it, ask the account owner or someone who manages members to change your role.',
+            'description' => 'If you need it, ask the account owner to change your role.',
+            'description_named' => 'If you need it, ask :owner, the account owner, to change your role.',
         ],
         '404' => [
             'title' => "We couldn't find this page",

@@ -26,12 +26,13 @@ trait AuthorizesPlanWork
         abort_if($workspace === null, Response::HTTP_NOT_FOUND);
 
         $itemId = $this->route('item');
-        $allowed = $itemId === null
+        $item = $itemId === null ? null : PlanAccess::findItem($workspace, (int) $itemId);
+        $allowed = $item === null
             ? PlanAccess::allows($user, $workspace, $work)
-            : PlanAccess::allowsOn($user, PlanAccess::findItem($workspace, (int) $itemId), $work);
+            : PlanAccess::allowsOn($user, $item, $work);
 
         if (! $allowed) {
-            throw new AuthorizationException(PlanAccess::refusal($work));
+            throw new AuthorizationException($item === null ? PlanAccess::refusal($work, $workspace) : PlanAccess::refusalOn($user, $item, $work));
         }
 
         return true;

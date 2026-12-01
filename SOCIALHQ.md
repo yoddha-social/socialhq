@@ -1031,6 +1031,20 @@ in `research/mockups/postqueen-ui/roles.html`).
   to what it grants locks it for update, so the mirrors never disagree with
   the role; creating a role locks the company row, so the 30-role limit and
   unique names hold.
+- **The permission table** (`tests/Feature/SocialHq/Access/`, roles audit
+  R-6): `PermissionInventoryTest` fails when an authenticated web or API
+  route or an MCP tool is in neither `tests/fixtures/socialhq/permission-table.php`
+  (the switches it needs, with a minimal request) nor
+  `permission-allowlist.php` (no switch: any member, self, owner, platform,
+  guest or connect flow, with the reason). `PermissionMatrixTest` runs every
+  row allowed with exactly its switches and refused without each one, on
+  the web, the API (with "Manage API keys") and MCP (as an agent);
+  `RoleContractTest` holds the six built-in roles to about 40 headline
+  actions. A new route or tool gets its row in the same change. Old tests
+  that build members from TryPost's flags get a custom role holding what the
+  flags held (`workspaceMember()` in `tests/Pest.php`); they move to real
+  roles (`memberWithRole()`) when touched, not in a sweep (owner decision
+  2026-12-01).
 - Not done yet: a Designer can't make AI graphics for a plan item (the
   graphic arrives through TryPost's media import, which needs "Write
   posts"); the access log has no page.

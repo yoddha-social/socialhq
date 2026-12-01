@@ -9,6 +9,7 @@ use App\Enums\Post\Status;
 use App\Models\SocialAccount;
 use App\SocialHq\Composer\ComposerRepeat;
 use App\SocialHq\Plan\ItemPosts;
+use App\SocialHq\Plan\PlanAccess;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -55,6 +56,8 @@ class StorePostRequest extends FormRequest
     /**
      * Social HQ: a repeat needs someone who publishes directly and a set time
      * whose series ends before the latest instant a post may be scheduled at.
+     * A post links to a plan item only when this person may create that item's
+     * post and the item is ready for it (ItemPosts::linkRefusal, roles audit R-4).
      *
      * @return array<int, callable(Validator): void>
      */
@@ -90,6 +93,20 @@ class StorePostRequest extends FormRequest
 
                 if ($timezones->contains(fn (?string $timezone): bool => ComposerRepeat::endsTooLate($scheduledAt, $timezone, $rule))) {
                     $validator->errors()->add('recurrence', __('posts.recurrence.errors.too_far'));
+                }
+            },
+            function (Validator $validator): void {
+                $itemId = $this->input('plan_item_id');
+                $workspace = $this->user()->currentWorkspace;
+
+                if (blank($itemId) || $workspace === null || $validator->errors()->has('plan_item_id')) {
+                    return;
+                }
+
+                $refusal = ItemPosts::linkRefusal($this->user(), PlanAccess::findItem($workspace, (int) $itemId));
+
+                if ($refusal !== null) {
+                    $validator->errors()->add('plan_item_id', $refusal);
                 }
             },
         ];

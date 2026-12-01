@@ -119,6 +119,8 @@ final class ProductionBoard
 
             if ($from !== $stage) {
                 self::assertMayMove($locked, $user, $from, $stage);
+            } else {
+                self::assertMayReorder($locked, $user);
             }
 
             if ($from !== $stage && in_array($stage, self::DECIDED, true)) {
@@ -178,6 +180,18 @@ final class ProductionBoard
 
         if ($to === BriefStage::InReview && BriefRounds::submitBlocker($brief) !== null) {
             throw new HttpException(Response::HTTP_CONFLICT, __('socialhq_production.board.errors.review_needs_files'));
+        }
+    }
+
+    /**
+     * Reordering a column is creative work on the card moved, as the board
+     * itself allows it: the brief's assignee, or a plan manager (roles audit
+     * BE-7). Any other column's order, Approved included, stays as it is.
+     */
+    private static function assertMayReorder(Brief $brief, User $user): void
+    {
+        if (! PlanAccess::mayWorkOnCreativeOf($user, $brief->loadMissing('item')->item)) {
+            throw new HttpException(Response::HTTP_FORBIDDEN, PlanAccess::refusal(PlanWork::Creative));
         }
     }
 

@@ -17,6 +17,8 @@ class TikTokCreatorInfoController extends Controller
     public function show(SocialAccount $account, TikTokCreatorInfo $tikTokCreatorInfo): JsonResponse
     {
         $this->authorize('view', $account);
+        // Social HQ (roles audit R-6): a composer lookup, "Write posts" as in the app and the assistant.
+        $this->authorize('createPost', $account->workspace);
 
         if ($account->platform !== Platform::TikTok) {
             return response()->json(

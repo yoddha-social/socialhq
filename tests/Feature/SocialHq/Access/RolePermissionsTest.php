@@ -8,6 +8,7 @@ use App\SocialHq\Access\AiAccess;
 use App\SocialHq\Access\BuiltInRole;
 use App\SocialHq\Access\Permission;
 use App\SocialHq\Access\Role;
+use App\SocialHq\Access\RoleChanges;
 use App\SocialHq\Access\Roles;
 use App\SocialHq\Access\WorkspaceAccess;
 use App\SocialHq\AiGraphics\AiGraphics;
@@ -27,7 +28,7 @@ beforeEach(function () {
 
 function rolePermissionsMember(Workspace $workspace, Role $role): User
 {
-    $member = workspaceMember($workspace, 'approval');
+    $member = workspaceMemberWithoutRole($workspace, 'approval');
     Roles::assign($workspace, $member->id, $role);
 
     return $member->fresh();
@@ -53,6 +54,7 @@ test('each built-in role grants what its switches say, through every check', fun
         'brandView' => BrandKnowledge::canView($member, $workspace),
         'ai' => AiAccess::allows($member, $workspace),
         'manageAccounts' => $member->can('manageAccounts', $workspace),
+        'disconnectAccounts' => $member->can('disconnectAccounts', $workspace),
         'manageTeam' => $member->can('manageTeam', $workspace),
         'update' => $member->can('update', $workspace),
         'manageApiKeys' => $member->can('manageApiKeys', $workspace),
@@ -60,11 +62,12 @@ test('each built-in role grants what its switches say, through every check', fun
         'requiresApproval' => $member->requiresApprovalIn($workspace),
     ])->toBe($expected);
 })->with([
-    'admin' => ['admin', ['view' => true, 'createPost' => true, 'publishDirectly' => true, 'approvePosts' => true, 'manageRepurposes' => true, 'planView' => true, 'planManage' => true, 'planCopy' => true, 'planCreative' => true, 'planApprove' => true, 'comment' => true, 'brandEdit' => true, 'brandView' => true, 'ai' => true, 'manageAccounts' => true, 'manageTeam' => true, 'update' => true, 'manageApiKeys' => true, 'manageWebhooks' => true, 'requiresApproval' => false]],
-    'manager' => ['manager', ['view' => true, 'createPost' => true, 'publishDirectly' => true, 'approvePosts' => true, 'manageRepurposes' => true, 'planView' => true, 'planManage' => true, 'planCopy' => true, 'planCreative' => true, 'planApprove' => true, 'comment' => true, 'brandEdit' => true, 'brandView' => true, 'ai' => true, 'manageAccounts' => true, 'manageTeam' => false, 'update' => false, 'manageApiKeys' => false, 'manageWebhooks' => false, 'requiresApproval' => false]],
-    'editor' => ['editor', ['view' => true, 'createPost' => true, 'publishDirectly' => false, 'approvePosts' => false, 'manageRepurposes' => false, 'planView' => true, 'planManage' => false, 'planCopy' => true, 'planCreative' => false, 'planApprove' => false, 'comment' => true, 'brandEdit' => false, 'brandView' => true, 'ai' => true, 'manageAccounts' => false, 'manageTeam' => false, 'update' => false, 'manageApiKeys' => false, 'manageWebhooks' => false, 'requiresApproval' => true]],
-    'designer' => ['designer', ['view' => true, 'createPost' => false, 'publishDirectly' => false, 'approvePosts' => false, 'manageRepurposes' => false, 'planView' => true, 'planManage' => false, 'planCopy' => false, 'planCreative' => true, 'planApprove' => false, 'comment' => true, 'brandEdit' => false, 'brandView' => true, 'ai' => true, 'manageAccounts' => false, 'manageTeam' => false, 'update' => false, 'manageApiKeys' => false, 'manageWebhooks' => false, 'requiresApproval' => true]],
-    'viewer' => ['viewer', ['view' => true, 'createPost' => false, 'publishDirectly' => false, 'approvePosts' => false, 'manageRepurposes' => false, 'planView' => true, 'planManage' => false, 'planCopy' => false, 'planCreative' => false, 'planApprove' => false, 'comment' => true, 'brandEdit' => false, 'brandView' => true, 'ai' => false, 'manageAccounts' => false, 'manageTeam' => false, 'update' => false, 'manageApiKeys' => false, 'manageWebhooks' => false, 'requiresApproval' => true]],
+    'admin' => ['admin', ['view' => true, 'createPost' => true, 'publishDirectly' => true, 'approvePosts' => true, 'manageRepurposes' => true, 'planView' => true, 'planManage' => true, 'planCopy' => true, 'planCreative' => true, 'planApprove' => true, 'comment' => true, 'brandEdit' => true, 'brandView' => true, 'ai' => true, 'manageAccounts' => true, 'disconnectAccounts' => true, 'manageTeam' => true, 'update' => true, 'manageApiKeys' => true, 'manageWebhooks' => true, 'requiresApproval' => false]],
+    'manager' => ['manager', ['view' => true, 'createPost' => true, 'publishDirectly' => true, 'approvePosts' => true, 'manageRepurposes' => true, 'planView' => true, 'planManage' => true, 'planCopy' => true, 'planCreative' => true, 'planApprove' => true, 'comment' => true, 'brandEdit' => true, 'brandView' => true, 'ai' => true, 'manageAccounts' => true, 'disconnectAccounts' => false, 'manageTeam' => false, 'update' => false, 'manageApiKeys' => false, 'manageWebhooks' => false, 'requiresApproval' => false]],
+    'editor' => ['editor', ['view' => true, 'createPost' => true, 'publishDirectly' => false, 'approvePosts' => false, 'manageRepurposes' => false, 'planView' => true, 'planManage' => false, 'planCopy' => true, 'planCreative' => false, 'planApprove' => false, 'comment' => true, 'brandEdit' => false, 'brandView' => true, 'ai' => true, 'manageAccounts' => false, 'disconnectAccounts' => false, 'manageTeam' => false, 'update' => false, 'manageApiKeys' => false, 'manageWebhooks' => false, 'requiresApproval' => true]],
+    'designer' => ['designer', ['view' => true, 'createPost' => false, 'publishDirectly' => false, 'approvePosts' => false, 'manageRepurposes' => false, 'planView' => true, 'planManage' => false, 'planCopy' => false, 'planCreative' => true, 'planApprove' => false, 'comment' => true, 'brandEdit' => false, 'brandView' => true, 'ai' => true, 'manageAccounts' => false, 'disconnectAccounts' => false, 'manageTeam' => false, 'update' => false, 'manageApiKeys' => false, 'manageWebhooks' => false, 'requiresApproval' => true]],
+    'approver' => ['approver', ['view' => true, 'createPost' => false, 'publishDirectly' => false, 'approvePosts' => true, 'manageRepurposes' => false, 'planView' => true, 'planManage' => false, 'planCopy' => false, 'planCreative' => false, 'planApprove' => true, 'comment' => true, 'brandEdit' => false, 'brandView' => true, 'ai' => false, 'manageAccounts' => false, 'disconnectAccounts' => false, 'manageTeam' => false, 'update' => false, 'manageApiKeys' => false, 'manageWebhooks' => false, 'requiresApproval' => true]],
+    'viewer' => ['viewer', ['view' => true, 'createPost' => false, 'publishDirectly' => false, 'approvePosts' => false, 'manageRepurposes' => false, 'planView' => true, 'planManage' => false, 'planCopy' => false, 'planCreative' => false, 'planApprove' => false, 'comment' => true, 'brandEdit' => false, 'brandView' => true, 'ai' => false, 'manageAccounts' => false, 'disconnectAccounts' => false, 'manageTeam' => false, 'update' => false, 'manageApiKeys' => false, 'manageWebhooks' => false, 'requiresApproval' => true]],
 ]);
 
 test('a viewer reads the calendar and the plan but can’t write posts or use AI', function () {
@@ -160,7 +163,7 @@ test('a REST API key works only while its person’s role may manage API keys', 
 });
 
 test('a role of another company grants nothing', function () {
-    $member = workspaceMember($this->workspace, 'member');
+    $member = workspaceMemberWithoutRole($this->workspace, 'member');
     $foreign = Role::factory()->withPermissions(Permission::all())->create();
     DB::table('user_workspace')->where('user_id', $member->id)->update(['shq_role_id' => $foreign->id]);
 
@@ -171,17 +174,29 @@ test('a role of another company grants nothing', function () {
         ->and($member->fresh()->can('createPost', $this->workspace))->toBeFalse();
 });
 
-test('a membership without a role keeps the access its flags gave before roles', function (string $flags, bool $alwaysReviewed, array $expected) {
+test('a membership without a role holds what the upgrade gives its flags, never more', function (string $flags, bool $alwaysReviewed, array $expected) {
+    // Roles audit BE-8 and R-29: an admin is Admin, anyone else Editor, whatever the old setting says.
     config(['socialhq.approvals.members_always_reviewed' => $alwaysReviewed]);
-    $member = workspaceMember($this->workspace, $flags);
+    $member = workspaceMemberWithoutRole($this->workspace, $flags);
 
-    expect(WorkspaceAccess::of($member, $this->workspace)->permissions)->toBe($expected);
+    expect(WorkspaceAccess::of($member, $this->workspace)->permissions)->toBe($expected)
+        ->and(WorkspaceAccess::of($member, $this->workspace)->role)->toBeNull();
 })->with([
     'admin' => ['admin', true, Permission::all()],
-    'member, members reviewed' => ['member', true, [Permission::PostsCreate, Permission::PlanManage, Permission::PlanCopy, Permission::PlanCreative, Permission::Comment, Permission::AiUse]],
-    'member who publishes' => ['member', false, [Permission::PostsCreate, Permission::PostsPublish, Permission::PostsApprove, Permission::RepurposeManage, Permission::PlanManage, Permission::PlanCopy, Permission::PlanCreative, Permission::PlanApprove, Permission::Comment, Permission::AiUse]],
-    'member flagged for approval' => ['approval', false, [Permission::PostsCreate, Permission::PlanManage, Permission::PlanCopy, Permission::PlanCreative, Permission::Comment, Permission::AiUse]],
+    'member, members reviewed' => ['member', true, BuiltInRole::Editor->defaultPermissions()],
+    'member who published directly' => ['member', false, BuiltInRole::Editor->defaultPermissions()],
+    'member flagged for approval' => ['approval', false, BuiltInRole::Editor->defaultPermissions()],
 ]);
+
+test('a membership without a role follows the company’s Editor role as the owner set it', function () {
+    RoleChanges::update($this->roles['editor'], ['permissions' => [Permission::PostsCreate, Permission::Comment]]);
+    $member = workspaceMemberWithoutRole($this->workspace, 'member');
+
+    expect(WorkspaceAccess::of($member, $this->workspace)->permissions)->toBe([Permission::PostsCreate, Permission::Comment])
+        ->and($member->requiresApprovalIn($this->workspace))->toBeTrue()
+        ->and($member->can('approvePosts', $this->workspace))->toBeFalse()
+        ->and(PlanAccess::canManage($member, $this->workspace))->toBeFalse();
+});
 
 test('someone outside the workspace holds nothing, the owner everything', function () {
     $outsider = workspaceOutsider($this->workspace);
@@ -204,6 +219,13 @@ test('the migrations write the built-in roles as BuiltInRole defines them', func
     $split = require collect(glob(database_path('migrations/socialhq/*_split_plan_permission_in_shq_roles.php')))->sole();
     $old = (new ReflectionClassConstant($split, 'OLD_DEFAULTS'))->getValue();
     $new = (new ReflectionClassConstant($split, 'NEW_DEFAULTS'))->getValue();
+
+    // Approver came later (2026-12-01), with its own migration.
+    $approver = require collect(glob(database_path('migrations/socialhq/*_add_approver_role_and_disconnect_channels.php')))->sole();
+    $builtIn['approver'] = (new ReflectionClassConstant($approver, 'APPROVER'))->getValue();
+    $builtIn['viewer']['position'] = (new ReflectionClassConstant($approver, 'VIEWER_POSITION'))->getValue()['after'];
+    $old['approver'] = $builtIn['approver']['permissions'];
+    $new['approver'] = $builtIn['approver']['permissions'];
 
     foreach (BuiltInRole::cases() as $role) {
         expect($builtIn[$role->value]['name'])->toBe($role->defaultName())

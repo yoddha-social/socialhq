@@ -75,10 +75,36 @@ class PostPolicy
     }
 
     /**
-     * Authorize approving or rejecting a pending post: tenancy guard (404 across
-     * tenants) then the approver gate (members who publish directly).
+     * Authorize approving a pending post: tenancy guard (404 across tenants),
+     * then the approver gate (the role's "Approve posts", which stands on its
+     * own). Social HQ (roles audit R-8): nobody approves a request they made
+     * themselves unless their role publishes directly anyway.
      */
     public function approve(User $user, Post $post): bool|Response
+    {
+        $decides = $this->reject($user, $post);
+
+        if ($decides !== true) {
+            return $decides;
+        }
+
+        $workspace = $user->currentWorkspace;
+
+        if ($post->status === Status::PendingApproval
+            && $post->approvalRequester()?->id === $user->id
+            && ! $user->publishesDirectlyAsPersonIn($workspace)) {
+            return Response::deny(__('socialhq_roles.denied.approve_own'));
+        }
+
+        return true;
+    }
+
+    /**
+     * Authorize sending a pending post back: tenancy guard (404 across
+     * tenants) then the approver gate. The rule against approving your own
+     * request doesn't apply: sending it back only withdraws it.
+     */
+    public function reject(User $user, Post $post): bool|Response
     {
         if ($post->workspace_id !== $user->current_workspace_id) {
             return Response::denyAsNotFound();

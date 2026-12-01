@@ -36,20 +36,23 @@ class UpdatePost
      * A pending post is changed under its approval lock (see PostApproval::whilePending()).
      * `queue_slot` (an instant, set only by MoveChannelPostToQueueSlot under the channel lock)
      * stores a single-channel post in queue mode at that slot without reflowing the queue.
+     * `$approving` is set by ApprovePost only: the approval itself is the authorisation, so an
+     * approver whose role can't publish directly (Social HQ, roles audit R-8) schedules the
+     * request instead of sending it back to approval.
      *
      * @return array{post: Post, action: PostAction|null}
      */
-    public static function execute(Workspace $workspace, Post $post, array $data, ?User $actor = null): array
+    public static function execute(Workspace $workspace, Post $post, array $data, ?User $actor = null, bool $approving = false): array
     {
         return $post->status === PostStatus::PendingApproval
-            ? PostApproval::whilePending($post, fn (): array => self::apply($workspace, $post, $data, $actor))
+            ? PostApproval::whilePending($post, fn (): array => self::apply($workspace, $post, $data, $actor, $approving))
             : self::apply($workspace, $post, $data, $actor);
     }
 
     /**
      * @return array{post: Post, action: PostAction|null}
      */
-    private static function apply(Workspace $workspace, Post $post, array $data, ?User $actor): array
+    private static function apply(Workspace $workspace, Post $post, array $data, ?User $actor, bool $approving = false): array
     {
         if (PostStatusRules::blocksEditing($post)) {
             return ['post' => $post, 'action' => PostAction::Finalized];
@@ -64,7 +67,7 @@ class UpdatePost
         }
 
         return $post->hasChannel()
-            ? self::updateChannelPost($workspace, $post, $data, $actor)
+            ? self::updateChannelPost($workspace, $post, $data, $actor, $approving)
             : self::updateDraftWithoutChannel($post, $data);
     }
 
@@ -116,7 +119,7 @@ class UpdatePost
      * @param  array<string, mixed>  $data
      * @return array{post: Post, action: PostAction|null}
      */
-    private static function updateChannelPost(Workspace $workspace, Post $post, array $data, ?User $actor): array
+    private static function updateChannelPost(Workspace $workspace, Post $post, array $data, ?User $actor, bool $approving = false): array
     {
         $position = filled(data_get($data, 'queue')) ? QueuePosition::from(data_get($data, 'queue')) : null;
         $channel = $post->socialAccount;
@@ -132,7 +135,8 @@ class UpdatePost
         if ($position === null && $channel?->hasPostingSchedule() && self::keepsQueuedTime($post, $data, $status)) {
             $position = QueuePosition::Next;
         }
-        $pending = $keepsPending || PostApproval::isRequired($workspace, $actor, $status);
+        $approval = $approving && $previousStatus === PostStatus::PendingApproval && ! $keepsPending;
+        $pending = $keepsPending || (! $approval && PostApproval::isRequired($workspace, $actor, $status));
         $keepsQueueSlot = $position === QueuePosition::Next
             && $post->schedule_mode === ScheduleMode::Queue
             && $post->scheduled_at?->isFuture()

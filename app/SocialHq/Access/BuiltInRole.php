@@ -16,6 +16,7 @@ enum BuiltInRole: string
     case Manager = 'manager';
     case Editor = 'editor';
     case Designer = 'designer';
+    case Approver = 'approver';
     case Viewer = 'viewer';
 
     /**
@@ -48,6 +49,8 @@ enum BuiltInRole: string
             self::Editor => [Permission::PostsCreate, Permission::PlanCopy, Permission::Comment, Permission::AiUse],
             // Works on the briefs assigned to them; AI for brief drafts (graphics are made elsewhere).
             self::Designer => [Permission::PlanCreative, Permission::Comment, Permission::AiUse],
+            // Signs off on posts and plan work without writing or publishing (roles audit 2026-12-01, R-8).
+            self::Approver => [Permission::PostsApprove, Permission::PlanApprove, Permission::Comment],
             self::Viewer => [Permission::Comment],
         };
     }
@@ -70,6 +73,7 @@ enum BuiltInRole: string
             self::Manager => 'Manager',
             self::Editor => 'Editor',
             self::Designer => 'Designer',
+            self::Approver => 'Approver',
             self::Viewer => 'Viewer',
         };
     }
@@ -81,7 +85,8 @@ enum BuiltInRole: string
             self::Manager => 2,
             self::Editor => 3,
             self::Designer => 4,
-            self::Viewer => 5,
+            self::Approver => 5,
+            self::Viewer => 6,
         };
     }
 }

@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace App\SocialHq\Http\Requests;
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 class ShowDisconnectImpactRequest extends FormRequest
 {
     /**
-     * Only those who may disconnect the channel see what it would delete.
+     * Only those who may disconnect the channel ("Disconnect channels") see
+     * what it would delete.
      */
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('manageAccounts', $this->user()->currentWorkspace);
+        return Gate::inspect('disconnectAccounts', $this->user()->currentWorkspace);
     }
 
     /**

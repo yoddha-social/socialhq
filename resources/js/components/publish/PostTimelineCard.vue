@@ -111,7 +111,8 @@ const emit = defineEmits<{
 const MAX_THUMBNAILS = 4;
 
 const page = usePage();
-const { canApprove, canCreatePost } = useWorkspaceAbilities();
+const { canApprove, canCreatePost, canPublishDirectly } =
+    useWorkspaceAbilities();
 const deletePost = inject(deletePostCardKey, () => {});
 const editUrl = inject(editPostCardUrlKey, (post: PostCard) =>
     editPostRoute.url(post.id),
@@ -205,6 +206,22 @@ const limitRetryAt = computed(() =>
 const isPending = computed(
     () => props.post.status === PostStatus.PendingApproval,
 );
+
+/**
+ * Social HQ (roles audit R-8): "Approve posts" stands on its own, but nobody
+ * approves a request they made themselves unless they publish directly; they
+ * withdraw it instead.
+ */
+const mayDecide = computed(() => {
+    if (!isPending.value || !canApprove.value) {
+        return false;
+    }
+
+    const requester =
+        props.post.approval_requested_by ?? props.post.user_id ?? null;
+
+    return canPublishDirectly.value || requester !== page.props.auth.user.id;
+});
 
 const isEditable = computed(
     () =>
@@ -807,7 +824,7 @@ defineExpose({ openDetails });
                                 }}
                             </TooltipContent>
                         </Tooltip>
-                        <template v-if="isPending && canApprove">
+                        <template v-if="mayDecide">
                             <ApprovePostButton
                                 :post="post"
                                 :test-key="post.id"

@@ -62,6 +62,17 @@ class WorkspacePolicy
     }
 
     /**
+     * Social HQ: disconnecting deletes the channel's posts and Insights
+     * history, so it is its own switch (roles audit 2026-12-01, R-9).
+     */
+    public function disconnectAccounts(User $user, Workspace $workspace): Response
+    {
+        return $this->allows($user, $workspace, Permission::ChannelsDisconnect)
+            ? Response::allow()
+            : Response::deny(__('socialhq_roles.denied.channels_disconnect'));
+    }
+
+    /**
      * Social HQ: an API key or MCP grant never manages webhooks (AdminSettings).
      */
     public function manageWebhooks(User $user, Workspace $workspace): bool|Response

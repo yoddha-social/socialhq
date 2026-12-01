@@ -59,7 +59,7 @@ test('members page shows members and invites', function () {
         ->has('invites')
         ->has('owner')
         // Social HQ roles: the company's roles, with the ones this person may give.
-        ->has('roles', 5, fn ($role) => $role
+        ->has('roles', 6, fn ($role) => $role
             ->hasAll(['id', 'key', 'name', 'description', 'built_in', 'fixed', 'changed', 'permissions', 'defaults', 'assignable'])
         )
         ->has('catalog', 6)

@@ -21,7 +21,7 @@ beforeEach(function () {
 
 function rolePagesMember(Workspace $workspace, BuiltInRole|Role $role, array $attributes = []): User
 {
-    $member = workspaceMember($workspace, 'approval', $attributes);
+    $member = workspaceMemberWithoutRole($workspace, 'approval', $attributes);
     Roles::assign($workspace, $member->id, $role instanceof Role ? $role : Roles::builtIn($workspace->account_id, $role));
 
     return $member->fresh();
@@ -55,7 +55,7 @@ test('the owner sees every role with who has it in every workspace', function ()
             ->where('scope', 'company')
             ->where('owner.id', $this->owner->id)
             ->has('catalog', 6)
-            ->has('roles', 5)
+            ->has('roles', 6)
             ->where('roles', function ($roles) use ($editor) {
                 $roles = collect($roles)->all();
 
@@ -72,7 +72,7 @@ test('the owner sees every role with who has it in every workspace', function ()
 test('an admin sees the roles read-only, with people of this workspace only', function () {
     $other = Workspace::factory()->create(['account_id' => $this->owner->account_id, 'user_id' => $this->owner->id]);
     $admin = rolePagesMember($this->workspace, BuiltInRole::Admin);
-    $elsewhere = workspaceMember($other, 'approval');
+    $elsewhere = workspaceMemberWithoutRole($other, 'approval');
     Roles::assign($other, $elsewhere->id, Roles::builtIn($this->workspace->account_id, BuiltInRole::Editor));
 
     $this->actingAs($admin)
@@ -106,7 +106,7 @@ test('one role and the compare table render for whoever gives roles', function (
     $this->actingAs($admin)
         ->get(route('socialhq.roles.compare'))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->component('socialhq/roles/Compare')->has('roles', 5));
+        ->assertInertia(fn ($page) => $page->component('socialhq/roles/Compare')->has('roles', 6));
 });
 
 test('a role of another company is not found', function () {
@@ -132,6 +132,7 @@ test('the invite dialog gets the roles this person may give', function () {
         'Manager' => false,
         'Editor' => true,
         'Designer' => true,
+        'Approver' => false,
         'Viewer' => true,
         'Team lead' => true,
     ]);

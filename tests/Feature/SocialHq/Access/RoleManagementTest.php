@@ -31,7 +31,7 @@ function rolesTestRole(Workspace $workspace, BuiltInRole $role): Role
 
 function rolesTestMember(Workspace $workspace, Role $role): User
 {
-    $member = workspaceMember($workspace, 'approval');
+    $member = workspaceMemberWithoutRole($workspace, 'approval');
     Roles::assign($workspace, $member->id, $role);
 
     return $member->fresh();
@@ -47,13 +47,14 @@ function rolesTestMembership(Workspace $workspace, User $member): array
     return ['shq_role_id' => $row->shq_role_id, 'is_admin' => (bool) $row->is_admin, 'requires_approval' => (bool) $row->requires_approval];
 }
 
-test('every company gets the five built-in roles once', function () {
+test('every company gets the six built-in roles once', function () {
     Roles::ensureBuiltIns($this->workspace->account_id);
 
     $roles = Role::query()->forAccount($this->workspace->account_id)->ordered()->get();
 
-    expect($roles->map(fn (Role $role): string => $role->key->value)->all())->toBe(['admin', 'manager', 'editor', 'designer', 'viewer'])
+    expect($roles->map(fn (Role $role): string => $role->key->value)->all())->toBe(['admin', 'manager', 'editor', 'designer', 'approver', 'viewer'])
         ->and($roles->firstWhere('key', BuiltInRole::Admin)->grantedPermissions())->toBe(Permission::all())
+        ->and($roles->firstWhere('key', BuiltInRole::Approver)->grantedPermissions())->toBe([Permission::PostsApprove, Permission::PlanApprove, Permission::Comment])
         ->and($roles->firstWhere('key', BuiltInRole::Viewer)->grantedPermissions())->toBe([Permission::Comment]);
 });
 
@@ -141,17 +142,24 @@ test('role names are checked', function (array $payload, string $field, string $
 
 test('a permission set must hold what each permission needs', function () {
     $this->actingAs($this->owner)
-        ->post(route('socialhq.roles.store'), ['name' => 'Approver', 'permissions' => [Permission::PostsApprove, Permission::PostsCreate]])
-        ->assertSessionHasErrors(['permissions' => '“Approve posts” needs “Publish without approval”. Turn on both, or neither.']);
+        ->post(route('socialhq.roles.store'), ['name' => 'Channel keeper', 'permissions' => [Permission::ChannelsDisconnect]])
+        ->assertSessionHasErrors(['permissions' => '“Disconnect channels” needs “Manage channels”. Turn on both, or neither.']);
 
     expect(Role::query()->forAccount($this->workspace->account_id)->whereNull('key')->exists())->toBeFalse();
 
     // Roles review L10: approving plan work needs no editing rights, since everyone reads the plan.
     $this->actingAs($this->owner)
-        ->post(route('socialhq.roles.store'), ['name' => 'Approver', 'permissions' => [Permission::PlanApprove]])
+        ->post(route('socialhq.roles.store'), ['name' => 'Plan approver', 'permissions' => [Permission::PlanApprove]])
         ->assertSessionHasNoErrors();
 
-    expect(Role::query()->where('name', 'Approver')->sole()->grantedPermissions())->toBe([Permission::PlanApprove]);
+    expect(Role::query()->where('name', 'Plan approver')->sole()->grantedPermissions())->toBe([Permission::PlanApprove]);
+
+    // Roles audit R-8: approving posts stands on its own, without writing or publishing.
+    $this->actingAs($this->owner)
+        ->post(route('socialhq.roles.store'), ['name' => 'Post approver', 'permissions' => [Permission::PostsApprove]])
+        ->assertSessionHasNoErrors();
+
+    expect(Role::query()->where('name', 'Post approver')->sole()->grantedPermissions())->toBe([Permission::PostsApprove]);
 });
 
 test('unknown, repeated or missing permissions are refused', function (mixed $permissions, string $field) {

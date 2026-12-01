@@ -216,6 +216,7 @@ return [
         'left_out' => 'Not added to the post: :names. This post\'s format doesn\'t take that type of file.',
         'errors' => [
             'not_ready' => 'To create the post, the copy needs approval first, and the creative too if the item has one.',
+            'cannot_write_posts' => 'Your role can’t write posts, so it can’t create this item’s post. Someone who writes posts can, or the account owner can change your role.',
             'placeholders' => 'The copy still has gaps to fill: :gaps. Fill them in and get the copy approved, then create the post.',
             'nothing_to_waive' => 'This item has no creative to wait for.',
             'needs_media' => 'This format (:format) needs an image or video, so the post can\'t go out text-only.',

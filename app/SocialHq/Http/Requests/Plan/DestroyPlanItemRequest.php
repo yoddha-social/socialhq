@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
  */
 class DestroyPlanItemRequest extends FormRequest
 {
-    use ResolvesPlanContext, AuthorizesPlanWork;
+    use AuthorizesPlanWork, ResolvesPlanContext;
 
     public function authorize(): bool
     {

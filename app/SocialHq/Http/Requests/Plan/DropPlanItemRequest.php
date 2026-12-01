@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
  */
 class DropPlanItemRequest extends FormRequest
 {
-    use ResolvesPlanContext, AuthorizesPlanWork;
+    use AuthorizesPlanWork, ResolvesPlanContext;
 
     public function authorize(): bool
     {

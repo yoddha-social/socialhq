@@ -62,7 +62,7 @@ test('members page shows members and invites', function () {
         ->has('roles', 5, fn ($role) => $role
             ->hasAll(['id', 'key', 'name', 'description', 'built_in', 'fixed', 'changed', 'permissions', 'defaults', 'assignable'])
         )
-        ->has('catalog', 5)
+        ->has('catalog', 6)
     );
 });
 

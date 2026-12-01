@@ -271,14 +271,14 @@ test('someone who can\'t edit Brand knowledge gets fixes that say who can, and t
 
     $rows = collect(KeywordCheck::page($this->workspace, canEdit: false)['keywords'])->keyBy('text');
 
-    expect($rows['cheap coffee']['fix'])->toBe('The AI uses it as written. If that’s not what you want, a workspace admin can remove or reword it.')
-        ->and($rows['coffee london']['fix'])->toBe('If you post for people there, a workspace admin can add it under Where your audience is.')
+    expect($rows['cheap coffee']['fix'])->toBe('The AI uses it as written. If that’s not what you want, someone who edits brand knowledge can remove or reword it.')
+        ->and($rows['coffee london']['fix'])->toBe('If you post for people there, someone who edits brand knowledge can add it under Where your audience is.')
         ->and(keywordVerdicts($this->workspace)['cheap coffee']['fix'])->toStartWith('Your keyword wins');
 
     $this->actingAs(workspaceMember($this->workspace))
         ->get(route('socialhq.brand.index', ['tab' => 'strategy']))
         ->assertInertia(fn (AssertableInertia $page) => $page->loadDeferredProps(fn (AssertableInertia $reload) => $reload
-            ->where('keywordCheck.keywords.0.fix', 'The AI uses it as written. If that’s not what you want, a workspace admin can remove or reword it.')
+            ->where('keywordCheck.keywords.0.fix', 'The AI uses it as written. If that’s not what you want, someone who edits brand knowledge can remove or reword it.')
             ->missing('keywordCheck.keywords.0.member_fix')));
 });
 

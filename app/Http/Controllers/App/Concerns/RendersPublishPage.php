@@ -39,10 +39,13 @@ trait RendersPublishPage
                 ->with(['socialAccount', 'labels'])
                 ->findOrFail($editPostId);
             $this->authorize('view', $composerPost);
+            // Social HQ (roles review B1): without the right to change it, the post opens read-only.
+            // Asked before the relations are dropped: the policy loads the requester, which would
+            // otherwise reach the page as a whole user in place of `approval_requested_by`.
+            $canUpdate = $request->user()->can('update', $composerPost);
             $composerPost->unsetRelation('user')->unsetRelation('approvalRequestedBy');
 
-            // Social HQ (roles review B1): without the right to change it, the post opens read-only.
-            if (PostStatusRules::blocksEditing($composerPost) || ! $this->canOpenComposer($composerPost) || ! $request->user()->can('update', $composerPost)) {
+            if (PostStatusRules::blocksEditing($composerPost) || ! $this->canOpenComposer($composerPost) || ! $canUpdate) {
                 return redirect()->route('app.posts.index', ['post' => $composerPost->id]);
             }
         }

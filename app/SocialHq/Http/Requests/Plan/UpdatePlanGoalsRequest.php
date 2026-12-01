@@ -15,7 +15,7 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class UpdatePlanGoalsRequest extends FormRequest
 {
-    use ResolvesPlanContext, AuthorizesPlanWork;
+    use AuthorizesPlanWork, ResolvesPlanContext;
 
     public function authorize(): bool
     {

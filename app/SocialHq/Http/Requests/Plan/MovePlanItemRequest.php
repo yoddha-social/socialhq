@@ -16,7 +16,7 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class MovePlanItemRequest extends FormRequest
 {
-    use ResolvesPlanContext, AuthorizesPlanWork;
+    use AuthorizesPlanWork, ResolvesPlanContext;
 
     public function authorize(): bool
     {

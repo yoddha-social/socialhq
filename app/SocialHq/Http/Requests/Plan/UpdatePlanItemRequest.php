@@ -25,7 +25,7 @@ use Illuminate\Validation\Validator;
  */
 class UpdatePlanItemRequest extends FormRequest
 {
-    use ResolvesPlanContext, AuthorizesPlanWork;
+    use AuthorizesPlanWork, ResolvesPlanContext;
 
     public function authorize(): bool
     {

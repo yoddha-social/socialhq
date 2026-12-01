@@ -6,8 +6,10 @@ import {
     IconFileTypePdf,
     IconMessageReport,
     IconPhoto,
+    IconRefresh,
     IconSend,
     IconSparkles,
+    IconTrash,
     IconUpload,
 } from '@tabler/icons-vue';
 import { trans, transChoice } from 'laravel-vue-i18n';
@@ -17,6 +19,7 @@ import { toast } from 'vue-sonner';
 import AiGraphicDialog from '@/components/socialhq/AiGraphicDialog.vue';
 import { useAiGraphicsOffer } from '@/components/socialhq/aiGraphics';
 import AiMissingTooltip from '@/components/socialhq/AiMissingTooltip.vue';
+import CreativeConfirmDialog from '@/components/socialhq/plan/item/CreativeConfirmDialog.vue';
 import ReviewDecisionDialog from '@/components/socialhq/plan/item/ReviewDecisionDialog.vue';
 import type {
     BriefDetail,
@@ -33,10 +36,14 @@ import { acceptAttribute } from '@/lib/mediaType';
 import { image as aiGraphicImage } from '@/routes/socialhq/ai-graphics';
 import {
     approve as approveCreative,
+    reopen as reopenCreative,
     requestChanges as requestCreativeChanges,
     submit as submitCreative,
 } from '@/routes/socialhq/plan/items/brief';
-import { store as storeFile } from '@/routes/socialhq/plan/items/brief/files';
+import {
+    destroy as destroyFile,
+    store as storeFile,
+} from '@/routes/socialhq/plan/items/brief/files';
 
 const props = defineProps<{
     itemId: number;
@@ -51,6 +58,8 @@ const nextRound = computed(() =>
     Math.max(1, props.brief.next_round ?? currentRound.value),
 );
 const canSubmit = computed(() => props.brief.can_submit ?? false);
+/** Files of this round can still be removed: it hasn't gone for review. */
+const openRound = computed(() => props.brief.open_round ?? null);
 
 const fileInput = ref<HTMLInputElement | null>(null);
 const note = ref('');
@@ -327,6 +336,81 @@ const confirmDecision = (decisionNote: string): void => {
 };
 
 const downloadUrl = (file: BriefFileRow): string => `${file.url}?download=1`;
+
+// Removing a file of the open round (a wrong or repeated upload).
+const fileToRemove = ref<{ file: BriefFileRow; round: number } | null>(null);
+const removeOpen = ref(false);
+const removing = ref(false);
+
+const askRemoveFile = (file: BriefFileRow, round: number): void => {
+    fileToRemove.value = { file, round };
+    removeOpen.value = true;
+};
+
+const setRemoveOpen = (open: boolean): void => {
+    removeOpen.value = open;
+};
+
+const confirmRemoveFile = (): void => {
+    const target = fileToRemove.value;
+
+    if (target === null) {
+        return;
+    }
+
+    router.delete(
+        destroyFile.url({ item: props.itemId, file: target.file.id }),
+        {
+            preserveScroll: true,
+            onStart: () => {
+                removing.value = true;
+            },
+            onFinish: () => {
+                removing.value = false;
+                removeOpen.value = false;
+            },
+            onError: (errors) => {
+                if (errors.file) {
+                    toast.error(errors.file);
+                }
+            },
+        },
+    );
+};
+
+// Reopening the approved creative so new files can replace it (approvers).
+const reopenOpen = ref(false);
+const reopening = ref(false);
+
+const askReopen = (): void => {
+    reopenOpen.value = true;
+};
+
+const setReopenOpen = (open: boolean): void => {
+    reopenOpen.value = open;
+};
+
+const confirmReopen = (): void => {
+    router.post(
+        reopenCreative.url(props.itemId),
+        {},
+        {
+            preserveScroll: true,
+            onStart: () => {
+                reopening.value = true;
+            },
+            onFinish: () => {
+                reopening.value = false;
+                reopenOpen.value = false;
+            },
+            onError: (errors) => {
+                if (errors.creative) {
+                    toast.error(errors.creative);
+                }
+            },
+        },
+    );
+};
 </script>
 
 <template>
@@ -362,6 +446,15 @@ const downloadUrl = (file: BriefFileRow): string => `${file.url}?download=1`;
                     </Button>
                 </template>
                 <Button
+                    v-if="brief.stage === 'approved' && abilities.canApprove"
+                    variant="outline"
+                    data-testid="item-creative-reopen"
+                    @click="askReopen"
+                >
+                    <IconRefresh />
+                    {{ $t('socialhq_production.creative.reopen') }}
+                </Button>
+                <Button
                     v-if="canSubmit && abilities.canWork"
                     variant="outline"
                     :loading="submitting"
@@ -379,7 +472,11 @@ const downloadUrl = (file: BriefFileRow): string => `${file.url}?download=1`;
             class="mx-5 mt-3 rounded-lg bg-success-subtle px-3 py-2 text-sm text-success-text"
             data-testid="item-creative-approved"
         >
-            {{ $t('socialhq_production.creative.approved') }}
+            {{
+                abilities.canApprove
+                    ? $t('socialhq_production.creative.approved')
+                    : $t('socialhq_production.creative.approved_member')
+            }}
         </p>
         <p
             v-else-if="brief.stage === 'in_review'"
@@ -570,22 +667,50 @@ const downloadUrl = (file: BriefFileRow): string => `${file.url}?download=1`;
                                 <p class="truncate text-sm font-medium">
                                     {{ file.name }}
                                 </p>
-                                <a
-                                    :href="downloadUrl(file)"
-                                    class="shrink-0 text-muted-foreground hover:text-foreground"
-                                    :aria-label="
-                                        $t(
-                                            'socialhq_production.creative.download',
-                                        )
-                                    "
-                                    :title="
-                                        $t(
-                                            'socialhq_production.creative.download',
-                                        )
-                                    "
-                                >
-                                    <IconDownload class="size-4" />
-                                </a>
+                                <div class="flex shrink-0 items-center gap-2">
+                                    <a
+                                        :href="downloadUrl(file)"
+                                        class="text-muted-foreground hover:text-foreground"
+                                        :aria-label="
+                                            $t(
+                                                'socialhq_production.creative.download',
+                                            )
+                                        "
+                                        :title="
+                                            $t(
+                                                'socialhq_production.creative.download',
+                                            )
+                                        "
+                                    >
+                                        <IconDownload class="size-4" />
+                                    </a>
+                                    <button
+                                        v-if="
+                                            round.round === openRound &&
+                                            abilities.canWork
+                                        "
+                                        type="button"
+                                        class="cursor-pointer text-muted-foreground hover:text-destructive"
+                                        :aria-label="
+                                            $t(
+                                                'socialhq_production.creative.remove_file',
+                                                { name: file.name },
+                                            )
+                                        "
+                                        :title="
+                                            $t(
+                                                'socialhq_production.creative.remove_file',
+                                                { name: file.name },
+                                            )
+                                        "
+                                        :data-testid="`item-creative-remove-${file.id}`"
+                                        @click="
+                                            askRemoveFile(file, round.round)
+                                        "
+                                    >
+                                        <IconTrash class="size-4" />
+                                    </button>
+                                </div>
                             </div>
                             <p class="text-xs text-muted-foreground">
                                 {{ formatSize(file.size) }} ·
@@ -618,6 +743,40 @@ const downloadUrl = (file: BriefFileRow): string => `${file.url}?download=1`;
             v-model:open="aiGraphicOpen"
             target="file"
             @generated="uploadAiGraphic"
+        />
+
+        <CreativeConfirmDialog
+            :open="removeOpen"
+            :title="
+                $t('socialhq_production.creative.remove_title', {
+                    name: fileToRemove?.file.name ?? '',
+                })
+            "
+            :description="
+                $t('socialhq_production.creative.remove_description', {
+                    round: String(fileToRemove?.round ?? ''),
+                })
+            "
+            :confirm-label="$t('socialhq_production.creative.remove_confirm')"
+            destructive
+            :processing="removing"
+            @update:open="setRemoveOpen"
+            @confirm="confirmRemoveFile"
+        />
+
+        <CreativeConfirmDialog
+            :open="reopenOpen"
+            :title="$t('socialhq_production.creative.reopen_title')"
+            :description="
+                $t('socialhq_production.creative.reopen_description', {
+                    round: String(currentRound),
+                    next: String(currentRound + 1),
+                })
+            "
+            :confirm-label="$t('socialhq_production.creative.reopen')"
+            :processing="reopening"
+            @update:open="setReopenOpen"
+            @confirm="confirmReopen"
         />
 
         <ReviewDecisionDialog

@@ -24,6 +24,8 @@ Route::post('items/{item}/brief/ai', BriefAiController::class)->whereNumber('ite
 // Creative rounds: uploads and their review.
 Route::post('items/{item}/brief/files', [BriefFileController::class, 'store'])->whereNumber('item')->middleware('throttle:media-imports')->name('items.brief.files.store');
 Route::get('items/{item}/brief/files/{file}', [BriefFileController::class, 'show'])->whereNumber(['item', 'file'])->name('items.brief.files.show');
+Route::delete('items/{item}/brief/files/{file}', [BriefFileController::class, 'destroy'])->whereNumber(['item', 'file'])->name('items.brief.files.destroy');
 Route::post('items/{item}/brief/submit', [BriefReviewController::class, 'submit'])->whereNumber('item')->name('items.brief.submit');
 Route::post('items/{item}/brief/approve', [BriefReviewController::class, 'approve'])->whereNumber('item')->name('items.brief.approve');
 Route::post('items/{item}/brief/request-changes', [BriefReviewController::class, 'requestChanges'])->whereNumber('item')->name('items.brief.request-changes');
+Route::post('items/{item}/brief/reopen', [BriefReviewController::class, 'reopen'])->whereNumber('item')->name('items.brief.reopen');

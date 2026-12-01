@@ -18,7 +18,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Files uploaded for a brief's creative rounds. They are private: served
- * only through this controller to people who work in the workspace.
+ * only through this controller to people who work in the workspace. Anyone
+ * who may upload may remove a file until its round goes for review.
  */
 class BriefFileController extends Controller
 {
@@ -29,6 +30,18 @@ class BriefFileController extends Controller
         BriefRounds::upload($brief, $request->user(), $request->file('file'), (string) $request->file('file')->getMimeType(), $request->validated('note'));
 
         return back();
+    }
+
+    /**
+     * Remove a file from the round that hasn't gone for review yet.
+     */
+    public function destroy(Request $request, int $item, int $file): RedirectResponse
+    {
+        $brief = PlanAccess::item($request, $item)->brief ?? abort(Response::HTTP_NOT_FOUND);
+
+        BriefRounds::removeFile($brief, $file);
+
+        return back()->with('flash.success', __('socialhq_production.flash.file_removed'));
     }
 
     public function show(Request $request, int $item, int $file): StreamedResponse

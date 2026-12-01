@@ -17,7 +17,8 @@ use Throwable;
  * The creative work on a brief, in review rounds: uploads go into the
  * current round until it is decided (changes requested, approved, or an
  * approved creative reopened), then the next upload starts a new round.
- * Every step is written to the item's review thread.
+ * Until a round goes for review its files can be removed. Every review
+ * step is written to the item's review thread.
  */
 final class BriefRounds
 {
@@ -92,6 +93,80 @@ final class BriefRounds
 
             throw $exception;
         }
+    }
+
+    /**
+     * The round whose files can still be removed: the current one while it
+     * is open (it has files, isn't in review and wasn't decided), else null.
+     */
+    public static function openRound(Brief $brief): ?int
+    {
+        $round = $brief->currentRound();
+
+        if ($round === 0 || ! self::acceptsUploads($brief) || self::isDecided($brief, $round)) {
+            return null;
+        }
+
+        return $round;
+    }
+
+    /**
+     * Remove a file from the open round, such as a wrong or repeated upload.
+     * Files of a round that went for review stay: they are what was reviewed.
+     * A round left without files puts the brief back where it was before the
+     * round's first upload (To do, or Changes requested).
+     */
+    public static function removeFile(Brief $brief, int $fileId): void
+    {
+        DB::transaction(function () use ($brief, $fileId): void {
+            $locked = Brief::query()->lockForUpdate()->findOrFail($brief->id);
+            $file = BriefFile::query()->where('brief_id', $locked->id)->find($fileId);
+
+            // Removed by someone else a moment ago: it is gone, as asked.
+            if ($file === null) {
+                return;
+            }
+
+            if (self::openRound($locked) !== $file->round) {
+                throw ValidationException::withMessages(['file' => __('socialhq_production.creative.errors.cannot_remove')]);
+            }
+
+            $path = $file->path;
+            $file->delete();
+            DB::afterCommit(fn () => BriefStorage::disk()->delete($path));
+
+            if ($locked->stage === BriefStage::InProgress && self::openRound($locked) === null) {
+                $round = $locked->currentRound();
+
+                if ($round === 0) {
+                    self::moveTo($locked, BriefStage::Todo);
+                } elseif (self::changesRequestedOn($locked, $round)) {
+                    self::moveTo($locked, BriefStage::ChangesRequested);
+                }
+            }
+
+            $brief->setRawAttributes($locked->getAttributes(), true);
+        });
+    }
+
+    /**
+     * Reopen the approved creative so it can be replaced: the approved round
+     * stays as it was, and the next upload starts a new round that is
+     * reviewed again.
+     */
+    public static function reopen(Brief $brief, User $user): void
+    {
+        DB::transaction(function () use ($brief, $user): void {
+            $locked = Brief::query()->lockForUpdate()->findOrFail($brief->id);
+
+            if ($locked->stage !== BriefStage::Approved) {
+                throw ValidationException::withMessages(['creative' => __('socialhq_production.creative.errors.cannot_reopen')]);
+            }
+
+            self::moveTo($locked, BriefStage::InProgress);
+            self::note($locked, $user, ReviewKind::Reopened, $locked->currentRound() ?: null);
+            $brief->setRawAttributes($locked->getAttributes(), true);
+        });
     }
 
     /**

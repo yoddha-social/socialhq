@@ -539,6 +539,8 @@ return [
     'socialhq_production.brief.stages.todo' => 5,
     'socialhq_production.creative.approve' => 16,
     'socialhq_production.creative.download' => 8,
+    'socialhq_production.creative.remove_confirm' => 11,
+    'socialhq_production.creative.reopen' => 15,
     'socialhq_production.creative.request_changes' => 15,
     'socialhq_production.creative.send_for_review' => 15,
     'socialhq_production.creative.upload' => 12,

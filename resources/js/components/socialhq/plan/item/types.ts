@@ -136,6 +136,8 @@ export interface BriefDetail {
     next_round?: number;
     /** Whether the current round may be sent for review. */
     can_submit?: boolean;
+    /** The round whose files can still be removed (not sent for review yet), else null. */
+    open_round?: number | null;
 }
 
 /** A post made from the item, and where it stands now. */

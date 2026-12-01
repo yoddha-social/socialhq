@@ -133,7 +133,13 @@ class PostApproval
                 'approved_at' => null,
                 'approval_queue_position' => $position,
             ],
-            $to === PostStatus::PendingApproval => ['approval_queue_position' => $position],
+            // Social HQ (roles security check 2026-12-01): whoever changes a pending request
+            // asks for it from then on, so an approver can't rewrite someone's request and
+            // approve their own words (PostPolicy::approve). The system keeps the requester.
+            $to === PostStatus::PendingApproval => [
+                'approval_queue_position' => $position,
+                ...($actor === null ? [] : ['approval_requested_by' => $actor->id]),
+            ],
             self::isApproval($from, $to) => [
                 'approved_by' => $actor?->id,
                 'approved_at' => now(),

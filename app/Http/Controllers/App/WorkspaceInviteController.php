@@ -120,8 +120,11 @@ class WorkspaceInviteController extends Controller
             ->forEmail($request->email)
             ->first();
 
-        // Social HQ: an expired invite here is replaced by the new one (roles audit R-1).
-        if ($existingInvite?->isExpired()) {
+        // Social HQ: an expired invite here is replaced by the new one (roles audit R-1), only by
+        // someone who could cancel it: one above the inviter's access stays (roles security
+        // check 2026-12-01), and its replacement is logged as a cancellation.
+        if ($existingInvite?->isExpired() && InviteAccess::mayManage($request->user(), $workspace, $existingInvite)) {
+            AccessLog::inviteCancelled($workspace, $existingInvite, InviteAccess::roleOf($existingInvite));
             $existingInvite->delete();
             $existingInvite = null;
         }

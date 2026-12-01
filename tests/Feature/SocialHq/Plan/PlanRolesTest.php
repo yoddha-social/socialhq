@@ -176,6 +176,28 @@ test('reordering a column follows the same per-card rule as moving a card (BE-7)
     expect($first->fresh()->position)->toBe(1);
 });
 
+test('moving their own card, a Designer places only that card: the others keep their order', function () {
+    $mine = Brief::factory()->for($this->mine, 'item')->create(['assignee_id' => $this->designer->id, 'stage' => BriefStage::Todo, 'position' => 0]);
+    $theirs1 = Brief::factory()->for($this->theirs, 'item')->create(['assignee_id' => null, 'stage' => BriefStage::Todo, 'position' => 1]);
+    $theirs2 = Brief::factory()->for($this->unassigned, 'item')->create(['assignee_id' => null, 'stage' => BriefStage::Todo, 'position' => 2]);
+    $todo = fn (): array => Brief::query()->where('stage', BriefStage::Todo)->orderBy('position')->orderBy('id')->pluck('id')->all();
+
+    // The list also swaps two cards that aren't theirs: only their own card moves.
+    $this->actingAs($this->designer)
+        ->putJson(route('socialhq.plan.board.move', $mine->id), ['stage' => 'todo', 'ordered_ids' => [$theirs2->id, $mine->id, $theirs1->id]])
+        ->assertOk();
+
+    expect($todo())->toBe([$theirs1->id, $theirs2->id, $mine->id])
+        ->and($theirs1->fresh()->position)->toBeLessThan($theirs2->fresh()->position);
+
+    // Someone who manages the plan orders the whole column.
+    $this->actingAs($this->manager)
+        ->putJson(route('socialhq.plan.board.move', $mine->id), ['stage' => 'todo', 'ordered_ids' => [$theirs2->id, $mine->id, $theirs1->id]])
+        ->assertOk();
+
+    expect($todo())->toBe([$theirs2->id, $mine->id, $theirs1->id]);
+});
+
 test('a role without “Comment” is refused on items, post notes and the assistant; a Viewer comments', function () {
     $silent = memberWithRole($this->workspace, [Permission::PostsCreate, Permission::PlanCopy]);
     $viewer = memberWithRole($this->workspace, 'viewer');

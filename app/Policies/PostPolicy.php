@@ -79,8 +79,8 @@ class PostPolicy
     /**
      * Authorize approving a pending post: tenancy guard (404 across tenants),
      * then the approver gate (the role's "Approve posts", which stands on its
-     * own). Social HQ (roles audit R-8): nobody approves a request they made
-     * themselves unless their role publishes directly anyway.
+     * own). Social HQ (roles audit R-8): nobody approves a request they made,
+     * or a post they wrote, unless their role publishes directly anyway.
      */
     public function approve(User $user, Post $post): bool|Response
     {
@@ -93,7 +93,7 @@ class PostPolicy
         $workspace = $user->currentWorkspace;
 
         if ($post->status === Status::PendingApproval
-            && $post->approvalRequester()?->id === $user->id
+            && ($post->approvalRequester()?->id === $user->id || $post->user_id === $user->id)
             && ! $user->publishesDirectlyAsPersonIn($workspace)) {
             return Response::deny(__('socialhq_roles.denied.approve_own'));
         }

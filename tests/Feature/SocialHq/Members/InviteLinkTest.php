@@ -302,3 +302,36 @@ test('pending invites from before get a secret nobody holds and 14 more days; ac
     // The old link (the id) opens nothing.
     $this->get(route('app.invites.show', ['invite' => $pending->id]))->assertInertia(fn ($page) => $page->where('state', 'unknown'));
 });
+
+test('an expired invite above the inviter’s access isn’t replaced by a new invite; one they could cancel is, and logged', function () {
+    $boss = Invite::factory()->expired()->create([
+        'account_id' => $this->workspace->account_id,
+        'invited_by' => $this->owner->id,
+        'email' => 'boss@company.test',
+        'workspaces' => [$this->workspace->id],
+        ...Roles::membershipColumns($this->roles['admin']),
+    ]);
+
+    $this->actingAs($this->lead)
+        ->post(route('app.invites.store'), ['email' => 'boss@company.test', 'role_id' => $this->roles['viewer']->id])
+        ->assertSessionHasErrors('email');
+
+    expect($boss->fresh())->not->toBeNull()
+        ->and($boss->fresh()->shq_role_id)->toBe($this->roles['admin']->id);
+
+    $writer = Invite::factory()->expired()->create([
+        'account_id' => $this->workspace->account_id,
+        'invited_by' => $this->owner->id,
+        'email' => 'writer@company.test',
+        'workspaces' => [$this->workspace->id],
+        ...Roles::membershipColumns($this->roles['editor']),
+    ]);
+
+    $this->actingAs($this->lead)
+        ->post(route('app.invites.store'), ['email' => 'writer@company.test', 'role_id' => $this->roles['viewer']->id])
+        ->assertSessionHasNoErrors();
+
+    expect($writer->fresh())->toBeNull()
+        ->and(Invite::query()->where('email', 'writer@company.test')->sole()->shq_role_id)->toBe($this->roles['viewer']->id)
+        ->and(AccessEvent::query()->where('action', AccessEventAction::InviteCancelled)->where('data->email', 'writer@company.test')->exists())->toBeTrue();
+});

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Post\CreatePosts;
+use App\Actions\Post\UpdatePost;
 use App\Enums\Post\Status;
 use App\Enums\PostPlatform\ContentType;
 use App\Enums\SocialAccount\Platform;
@@ -135,6 +136,57 @@ test('nobody approves their own request unless their role publishes directly', f
         ->assertSessionHasNoErrors();
 
     expect($colleagues->fresh()->status)->toBe(Status::Scheduled);
+});
+
+test('rewriting a colleague’s request makes it yours to ask, so you can’t approve your own words', function () {
+    $writesAndApproves = memberWithRole($this->workspace, [Permission::PostsCreate, Permission::PostsApprove, Permission::Comment]);
+    $request = approveOnlyRequest($this->workspace, $this->channel, $this->writer);
+
+    UpdatePost::execute($this->workspace, $request, [
+        'status' => 'scheduled',
+        'scheduled_at' => now()->addDays(2)->startOfHour()->toIso8601String(),
+        'content' => 'Entirely my own words now',
+    ], $writesAndApproves);
+
+    expect($request->fresh()->status)->toBe(Status::PendingApproval)
+        ->and($request->fresh()->approval_requested_by)->toBe($writesAndApproves->id);
+
+    $this->actingAs($writesAndApproves)
+        ->put(route('app.posts.approve', $request))
+        ->assertForbidden();
+
+    expect($request->fresh()->status)->toBe(Status::PendingApproval);
+
+    // Someone else approves it as usual.
+    $this->actingAs($this->approver)
+        ->put(route('app.posts.approve', $request))
+        ->assertSessionHasNoErrors();
+
+    expect($request->fresh()->status)->toBe(Status::Scheduled);
+});
+
+test('nobody approves a post they wrote, even when a colleague sent it for approval', function () {
+    $writesAndApproves = memberWithRole($this->workspace, [Permission::PostsCreate, Permission::PostsApprove, Permission::Comment]);
+    $theirDraft = CreatePosts::execute($this->workspace, $writesAndApproves, [
+        'status' => 'draft',
+        'content' => 'Written by the approver',
+        'media' => [],
+        'destinations' => [['social_account_id' => $this->channel->id, 'content_type' => ContentType::LinkedInPost->value, 'meta' => []]],
+    ])->sole();
+
+    UpdatePost::execute($this->workspace, $theirDraft, [
+        'status' => 'scheduled',
+        'scheduled_at' => now()->addDay()->startOfHour()->toIso8601String(),
+    ], $this->writer);
+
+    expect($theirDraft->fresh()->status)->toBe(Status::PendingApproval)
+        ->and($theirDraft->fresh()->approval_requested_by)->toBe($this->writer->id);
+
+    $this->actingAs($writesAndApproves)
+        ->put(route('app.posts.approve', $theirDraft))
+        ->assertForbidden();
+
+    expect($theirDraft->fresh()->status)->toBe(Status::PendingApproval);
 });
 
 test('someone who publishes directly may approve a request they made', function () {

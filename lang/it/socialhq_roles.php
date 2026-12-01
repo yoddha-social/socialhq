@@ -127,7 +127,7 @@ return [
             'comment' => 'Your role can’t comment. :who',
         ],
         'channels_disconnect' => 'Your role can’t disconnect channels: a disconnect deletes the channel’s posts and its Insights history. The account owner or an Admin can.',
-        'approve_own' => 'You sent this post for approval yourself, so someone else approves it.',
+        'approve_own' => 'You wrote this post or sent it for approval, so someone else approves it.',
         // A refused action that has no message of its own (ErrorPages).
         'action' => 'Your role in this workspace doesn’t allow this. :who',
         // Who changes roles: the account owner, by name when known (WhoChangesRoles).

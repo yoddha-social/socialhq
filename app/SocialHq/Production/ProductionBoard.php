@@ -157,6 +157,16 @@ final class ProductionBoard
 
             $order = $order->merge($column->diff($order))->values();
 
+            // Only someone who manages the plan orders the whole column; anyone else places the card
+            // they moved, after the card the client put before it, and every other card keeps its
+            // place (roles security check 2026-12-01: a Designer's list reordered others' cards).
+            if (! PlanAccess::canManage($user, $locked->workspace)) {
+                $others = $column->reject(fn (int $id): bool => $id === $locked->id)->values();
+                $before = $order->takeUntil(fn (int $id): bool => $id === $locked->id)->last();
+                $at = $before === null ? 0 : $others->search($before) + 1;
+                $order = $others->slice(0, $at)->values()->push($locked->id)->merge($others->slice($at)->values())->values();
+            }
+
             Brief::reorder($order->all());
         });
     }

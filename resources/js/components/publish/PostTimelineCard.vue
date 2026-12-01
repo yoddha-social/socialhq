@@ -209,18 +209,22 @@ const isPending = computed(
 
 /**
  * Social HQ (roles audit R-8): "Approve posts" stands on its own, but nobody
- * approves a request they made themselves unless they publish directly; they
- * withdraw it instead.
+ * approves a request they made, or a post they wrote, unless they publish
+ * directly (PostPolicy::approve); they withdraw it instead.
  */
 const mayDecide = computed(() => {
     if (!isPending.value || !canApprove.value) {
         return false;
     }
 
+    const me = page.props.auth.user.id;
     const requester =
         props.post.approval_requested_by ?? props.post.user_id ?? null;
 
-    return canPublishDirectly.value || requester !== page.props.auth.user.id;
+    return (
+        canPublishDirectly.value ||
+        (requester !== me && props.post.user_id !== me)
+    );
 });
 
 const isEditable = computed(

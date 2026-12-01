@@ -33,10 +33,13 @@ const props = withDefaults(
         channel: ConnectedAccount;
         showSettings?: boolean;
         canLinkFacebook?: boolean;
+        /** Social HQ (roles audit R-9): the role's "Disconnect channels". */
+        canDisconnect?: boolean;
     }>(),
     {
         showSettings: true,
         canLinkFacebook: false,
+        canDisconnect: true,
     },
 );
 
@@ -80,14 +83,12 @@ const typeKey = computed(() => accountTypeKey(props.channel));
                 :data-testid="`channel-connection-lost-${channel.id}`"
             >
                 <IconAlertCircle class="size-4 shrink-0" />
-                <span class="truncate">{{ $t('channels.connection_lost_hint') }}</span>
+                <span class="truncate">{{
+                    $t('channels.connection_lost_hint')
+                }}</span>
             </p>
             <p v-else class="truncate text-sm text-muted-foreground">
-                {{
-                    typeKey
-                        ? $t(typeKey)
-                        : getPlatformLabel(channel.platform)
-                }}
+                {{ typeKey ? $t(typeKey) : getPlatformLabel(channel.platform) }}
             </p>
         </div>
 
@@ -103,12 +104,7 @@ const typeKey = computed(() => accountTypeKey(props.channel));
         </Button>
 
         <div class="flex shrink-0 items-center">
-            <Button
-                v-if="showSettings"
-                as-child
-                variant="ghost"
-                size="icon"
-            >
+            <Button v-if="showSettings" as-child variant="ghost" size="icon">
                 <Link
                     :href="settingsRoute.url(channel.id)"
                     :aria-label="$t('channels.settings')"
@@ -157,15 +153,17 @@ const typeKey = computed(() => accountTypeKey(props.channel));
                         <IconRefresh class="size-4" />
                         {{ $t('channels.refresh_connection') }}
                     </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                        variant="destructive"
-                        :data-testid="`channel-disconnect-${channel.id}`"
-                        @click="emit('disconnect', channel)"
-                    >
-                        <IconTrash class="size-4" />
-                        {{ $t('channels.disconnect') }}
-                    </DropdownMenuItem>
+                    <template v-if="canDisconnect">
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            variant="destructive"
+                            :data-testid="`channel-disconnect-${channel.id}`"
+                            @click="emit('disconnect', channel)"
+                        >
+                            <IconTrash class="size-4" />
+                            {{ $t('channels.disconnect') }}
+                        </DropdownMenuItem>
+                    </template>
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>

@@ -31,7 +31,8 @@ function postPolicyActor(string $access): array
     $actor = match ($access) {
         'owner' => $owner,
         'outsider' => User::factory()->create(['account_id' => $account->id]),
-        default => tap(User::factory()->create(['account_id' => $account->id]), fn (User $user) => $workspace->members()->attach($user->id, membershipPivot($access))),
+        // Social HQ: the role the flags held before roles (a membership without one is an Editor).
+        default => workspaceMember($workspace, $access),
     };
 
     $actor->update(['current_workspace_id' => $workspace->id]);

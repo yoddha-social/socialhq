@@ -342,7 +342,10 @@ return [
     |--------------------------------------------------------------------------
     |
     | Stricter than TryPost's per-member flag (App\SocialHq\Approval\ApprovalRules).
-    | members_always_reviewed: every member who is not an admin needs approval.
+    | Each person's role decides whether they publish directly.
+    | members_always_reviewed: retired after the roles upgrade. Only the upgrade
+    | migrations read it, to map the old member flags to roles once (on: every
+    | member who is not an admin became an Editor). It changes nothing later.
     | agent_posts_reviewed: posts written through an API key or MCP grant need
     | approval even with an admin's key, and agents cannot approve.
     |

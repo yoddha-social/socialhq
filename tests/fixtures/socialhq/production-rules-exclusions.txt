@@ -8,9 +8,6 @@
 # A test removed upstream can be dropped from here; one that starts failing in
 # that job is a regression to look at, not a line to add without a reason.
 
-# AcceptInviteControllerTest: an invite without a role joins with the built-in role its flags match (Social HQ roles, `Roles::forFlags()`); with members always reviewed (SOCIALHQ_MEMBERS_ALWAYS_REVIEWED) TryPost's "member who publishes directly" is an Editor, whose stored flag says it needs approval. What the member may do is the same as before.
-AcceptInviteControllerTest::accept invite assigns the exact access from the invite with data set "('member')"
-
 # AccountLimitAndAccessParityTest: agents: an API key or MCP grant, admins' too, sends posts for approval and can neither approve nor manage repurposes (SOCIALHQ_AGENT_POSTS_REVIEWED); and members who are not admins always need approval and never approve (SOCIALHQ_MEMBERS_ALWAYS_REVIEWED): TryPost's "member who publishes directly" no longer exists.
 AccountLimitAndAccessParityTest::the workspace owner is an admin who publishes directly through api and mcp
 AccountLimitAndAccessParityTest::the workspace says what the caller may do through mcp with data set "dataset "member""
@@ -138,9 +135,6 @@ PostsParityTest::a scheduled post created through the api and through the mcp ba
 PostsParityTest::publishing now through the api update and the mcp update tool gives the same result
 PostsParityTest::the api and mcp post payload carries the author, the group and the approval state with only id and name
 
-# ProcessItemTest: members who are not admins always need approval and never approve (SOCIALHQ_MEMBERS_ALWAYS_REVIEWED): TryPost's "member who publishes directly" no longer exists.
-ProcessItemTest::a requester repurpose run emails each approver once with every post, never the creator
-
 # RepurposeApiTest: agents: an API key or MCP grant, admins' too, sends posts for approval and can neither approve nor manage repurposes (SOCIALHQ_AGENT_POSTS_REVIEWED).
 RepurposeApiTest::a draft accepts a destination that is still missing its required meta
 RepurposeApiTest::a repurpose can be created, read, updated and deleted
@@ -206,9 +200,6 @@ WorkspaceControllerTest::store workspace creates first workspace
 WorkspaceControllerTest::store workspace creates second workspace in self-hosted mode
 WorkspaceControllerTest::store workspace sets new workspace as current
 WorkspaceControllerTest::store workspace validates name is required
-
-# WorkspaceInviteControllerTest: members who are not admins always need approval and never approve (SOCIALHQ_MEMBERS_ALWAYS_REVIEWED): TryPost's "member who publishes directly" no longer exists.
-WorkspaceInviteControllerTest::removing admin access revokes the member api keys
 
 # WorkspaceParityTest: agents: an API key or MCP grant, admins' too, sends posts for approval and can neither approve nor manage repurposes (SOCIALHQ_AGENT_POSTS_REVIEWED).
 WorkspaceParityTest::showing the workspace returns the same fields on the api and mcp, without logo or members

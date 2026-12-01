@@ -8,9 +8,9 @@ use App\Models\Invite;
 use App\Models\User;
 use App\Models\Workspace;
 use App\SocialHq\Access\AccessLog;
-use App\SocialHq\Access\BuiltInRole;
-use App\SocialHq\Access\Role;
 use App\SocialHq\Access\Roles;
+use App\SocialHq\Access\WorkspaceAccess;
+use App\SocialHq\Members\InviteAccess;
 use Illuminate\Support\Collection;
 
 class AttachInviteWorkspaces
@@ -30,8 +30,9 @@ class AttachInviteWorkspaces
 
             if (! $alreadyMember) {
                 // Social HQ: the invite's role, or the built-in role matching its flags; the access history notes the join (R-27).
-                $role = self::roleFor($invite, $workspace);
+                $role = InviteAccess::roleOf($invite);
                 $workspace->members()->attach($user->id, Roles::membershipColumns($role));
+                WorkspaceAccess::forget();
                 AccessLog::inviteAccepted($workspace, $user, $role, $invite->email);
                 $joined++;
             }
@@ -45,21 +46,6 @@ class AttachInviteWorkspaces
         }
 
         return $joined;
-    }
-
-    /**
-     * Social HQ: the role an invite joins with in this workspace. An invite
-     * from before roles picks the built-in role its flags match; one whose
-     * role isn't in this company joins as Viewer (fail closed).
-     */
-    private static function roleFor(Invite $invite, Workspace $workspace): Role
-    {
-        if ($invite->shq_role_id === null) {
-            return Roles::forFlags($workspace->account_id, (bool) $invite->is_admin, (bool) $invite->requires_approval);
-        }
-
-        return Role::query()->forAccount($workspace->account_id)->find($invite->shq_role_id)
-            ?? Roles::builtIn($workspace->account_id, BuiltInRole::Viewer);
     }
 
     public static function currentWorkspaceBelongsToAccount(User $user): bool

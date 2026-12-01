@@ -40,6 +40,8 @@ final class Permission
 
     public const ChannelsManage = 'channels.manage';
 
+    public const ChannelsDisconnect = 'channels.disconnect';
+
     public const TeamManage = 'team.manage';
 
     public const WorkspaceSettings = 'workspace.settings';
@@ -50,8 +52,10 @@ final class Permission
 
     /**
      * The catalog in display order, by group. A permission's `needs` must be
-     * held with it: approving a post schedules it, so it needs publishing,
-     * which needs writing.
+     * held with it: publishing needs writing, and disconnecting a channel
+     * needs managing channels. Approving posts stands on its own (roles audit
+     * 2026-12-01, R-8): an approver schedules a request as it was asked, and
+     * changing its text still needs "Write posts".
      *
      * @var array<string, array<string, list<string>>>
      */
@@ -59,7 +63,7 @@ final class Permission
         'posts' => [
             self::PostsCreate => [],
             self::PostsPublish => [self::PostsCreate],
-            self::PostsApprove => [self::PostsPublish],
+            self::PostsApprove => [],
             self::RepurposeManage => [self::PostsPublish],
         ],
         // Copy and creatives cover the person's own or assigned items; with
@@ -79,6 +83,8 @@ final class Permission
         ],
         'workspace' => [
             self::ChannelsManage => [],
+            // Disconnecting deletes the channel's posts and Insights history (R-9).
+            self::ChannelsDisconnect => [self::ChannelsManage],
             self::TeamManage => [],
             self::WorkspaceSettings => [],
         ],

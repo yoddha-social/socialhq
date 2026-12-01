@@ -26,7 +26,7 @@ return [
             ],
             'approve' => [
                 'label' => 'Approve posts',
-                'hint' => 'Approve or reject posts others send for approval.',
+                'hint' => 'Approve posts others send for approval, at their time or another, or send them back with a note. Changing a post’s text needs “Write posts”.',
             ],
         ],
         'repurpose' => [
@@ -72,7 +72,11 @@ return [
         'channels' => [
             'manage' => [
                 'label' => 'Manage channels',
-                'hint' => 'Connect, reconnect and disconnect channels, and change their posting times.',
+                'hint' => 'Connect and reconnect channels, rename them and change their posting times.',
+            ],
+            'disconnect' => [
+                'label' => 'Disconnect channels',
+                'hint' => 'Disconnect a channel. This deletes all its posts, sent ones too, and its Insights history.',
             ],
         ],
         'team' => [
@@ -105,6 +109,7 @@ return [
         'manager' => 'Leads the content: plans and assigns the month, publishes directly, approves posts and plan work, and manages channels.',
         'editor' => 'Writes the copy of the items they own, and posts that wait for approval.',
         'designer' => 'Works on the briefs assigned to them: fills them in, uploads the finished files, moves their cards. No posts.',
+        'approver' => 'Approves posts and plan work, or sends them back with a note, and comments. Writes and publishes nothing.',
         'viewer' => 'Sees everything in the workspace, the plan included, and comments. Changes nothing.',
     ],
     'denied' => [
@@ -121,6 +126,8 @@ return [
             'approve' => 'Your role can’t approve plan work. Someone who approves plan work can.',
             'comment' => 'Your role can’t comment. :who',
         ],
+        'channels_disconnect' => 'Your role can’t disconnect channels: a disconnect deletes the channel’s posts and its Insights history. The account owner or an Admin can.',
+        'approve_own' => 'You sent this post for approval yourself, so someone else approves it.',
         // A refused action that has no message of its own (ErrorPages).
         'action' => 'Your role in this workspace doesn’t allow this. :who',
         // Who changes roles: the account owner, by name when known (WhoChangesRoles).

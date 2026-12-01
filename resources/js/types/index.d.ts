@@ -50,6 +50,7 @@ export type WorkspacePermission =
     | 'brand.edit'
     | 'ai.use'
     | 'channels.manage'
+    | 'channels.disconnect'
     | 'team.manage'
     | 'workspace.settings'
     | 'api_keys.manage'

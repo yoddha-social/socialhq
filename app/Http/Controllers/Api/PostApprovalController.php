@@ -24,7 +24,7 @@ class PostApprovalController extends Controller
 
     public function reject(Request $request, Post $post): PostResource
     {
-        $this->authorize('approve', $post);
+        $this->authorize('reject', $post);
 
         $rejected = RejectPost::execute($post, $request->user());
         $rejected->load(['socialAccount', 'labels']);

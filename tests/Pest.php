@@ -14,6 +14,10 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Http\HostResolver;
+use App\SocialHq\Access\BuiltInRole;
+use App\SocialHq\Access\Permission;
+use App\SocialHq\Access\Role;
+use App\SocialHq\Access\Roles;
 use App\SocialHq\Plan\Ai\ContentPlanner;
 use App\Support\Social\PendingConnection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -277,13 +281,81 @@ function membershipPivot(string $access): array
  * A user on the workspace's account, attached with the given access and
  * switched to that workspace.
  *
+ * Social HQ roles: a membership without a role holds Editor's permissions
+ * (roles audit 2026-12-01, BE-8), so the member gets the role its flags held
+ * before roles (legacyFlagsRole()) and the tests written for TryPost's flags
+ * keep their meaning. New tests give a real role with memberWithRole().
+ *
  * @param  array<string, mixed>  $attributes
  */
 function workspaceMember(Workspace $workspace, string $access = 'member', array $attributes = []): User
 {
+    $user = workspaceMemberWithoutRole($workspace, $access, $attributes);
+
+    DB::table('user_workspace')
+        ->where('workspace_id', $workspace->id)
+        ->where('user_id', $user->id)
+        ->update(['shq_role_id' => legacyFlagsRole($workspace, $access)->id]);
+
+    return $user->fresh();
+}
+
+/**
+ * A member with TryPost's flags only and no role, as rows written before
+ * roles: an admin holds Admin's permissions, anyone else Editor's.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function workspaceMemberWithoutRole(Workspace $workspace, string $access = 'member', array $attributes = []): User
+{
     $user = User::factory()->create(['account_id' => $workspace->account_id, ...$attributes]);
     $workspace->members()->attach($user->id, membershipPivot($access));
     $user->update(['current_workspace_id' => $workspace->id]);
+
+    return $user->fresh();
+}
+
+/**
+ * The role a member built from TryPost's flags gets in tests: Admin for an
+ * admin; otherwise a custom role with what those flags held before roles (a
+ * member who publishes directly while SOCIALHQ_MEMBERS_ALWAYS_REVIEWED is
+ * off, as in phpunit.xml, approves and manages repurposes too; anyone else
+ * writes posts for approval and works on the whole plan).
+ */
+function legacyFlagsRole(Workspace $workspace, string $access): Role
+{
+    if ($access === 'admin') {
+        return Roles::builtIn($workspace->account_id, BuiltInRole::Admin);
+    }
+
+    $publishes = $access === 'member' && ! config('socialhq.approvals.members_always_reviewed', true);
+    $name = $publishes ? 'Member who publishes (flags)' : 'Member reviewed (flags)';
+    $permissions = $publishes
+        ? [Permission::PostsCreate, Permission::PostsPublish, Permission::PostsApprove, Permission::RepurposeManage, Permission::PlanManage, Permission::PlanCopy, Permission::PlanCreative, Permission::PlanApprove, Permission::Comment, Permission::AiUse]
+        : [Permission::PostsCreate, Permission::PlanManage, Permission::PlanCopy, Permission::PlanCreative, Permission::Comment, Permission::AiUse];
+
+    return Role::query()->forAccount($workspace->account_id)->where('normalized_name', Role::normalizeName($name))->first()
+        ?? Role::factory()->withPermissions($permissions)->create(['account_id' => $workspace->account_id, 'name' => $name, 'description' => null]);
+}
+
+/**
+ * A member of the workspace with a real role (Social HQ roles): a built-in
+ * role's key ('editor', 'approver', …), a role, or the permissions of a new
+ * custom role. The role is given the way the app gives it (Roles::assign).
+ *
+ * @param  BuiltInRole|Role|string|list<string>  $role
+ * @param  array<string, mixed>  $attributes
+ */
+function memberWithRole(Workspace $workspace, BuiltInRole|Role|string|array $role, array $attributes = []): User
+{
+    $role = match (true) {
+        $role instanceof Role => $role,
+        $role instanceof BuiltInRole => Roles::builtIn($workspace->account_id, $role),
+        is_string($role) => Roles::builtIn($workspace->account_id, BuiltInRole::from($role)),
+        default => Role::factory()->withPermissions($role)->create(['account_id' => $workspace->account_id]),
+    };
+    $user = workspaceMemberWithoutRole($workspace, 'approval', $attributes);
+    Roles::assign($workspace, $user->id, $role);
 
     return $user->fresh();
 }

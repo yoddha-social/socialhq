@@ -76,7 +76,7 @@ class BriefController extends Controller
 
         // Assigning is a plan manager's (owner decision 2026-11-27: no self-assigning).
         $reassigned = $request->has('assignee_id') && $request->validated('assignee_id') !== $brief->assignee_id;
-        abort_if($reassigned && ! PlanAccess::canManage($request->user(), $brief->workspace), Response::HTTP_FORBIDDEN, PlanAccess::refusal(PlanWork::Manage));
+        abort_if($reassigned && ! PlanAccess::canManage($request->user(), $brief->workspace), Response::HTTP_FORBIDDEN, PlanAccess::refusal(PlanWork::Manage, $brief->workspace));
 
         DB::transaction(function () use ($brief, $request): void {
             $locked = Brief::query()->lockForUpdate()->findOrFail($brief->id);

@@ -613,6 +613,20 @@ return [
         'chip_failed' => 'Failed',
     ],
 
+    // Roles audit R-20: a repurpose paused because its creator left or lost "Manage repurposes".
+    'repurposes' => [
+        'health' => [
+            'creator_access' => 'Replication is on hold: the person who set up this repurpose left the workspace or can no longer manage repurposes. Resume it to run it as yourself.',
+        ],
+    ],
+
+    // Roles audit BE-11: every member reads the ideas board; writing ideas is "Write posts".
+    'ideas' => [
+        'read_title' => 'Idea',
+        'read_only' => 'Your role can’t change ideas. Someone who writes posts can.',
+        'untitled' => 'Untitled idea',
+    ],
+
     'notices' => [
         'title' => 'Notifications',
         'open' => 'Notifications',
@@ -657,8 +671,24 @@ return [
                 'title' => 'You were removed from :workspace',
                 'body' => ':actor removed you. Your other workspaces stay as they are.',
             ],
+            // Roles audit R-20: an automation stopped because its creator left or lost the switch it needs.
+            'automation_paused' => [
+                // Stands in for the creator's name once their account is gone.
+                'former_member' => 'a former member',
+                'title' => [
+                    'repurpose' => 'A repurpose set up by :creator is paused',
+                    'repeat' => 'A repeating post by :creator is paused',
+                ],
+                'body' => [
+                    'repurpose_removed' => 'Its creator left this workspace, so it stopped before posting without review. Resume it to run it as yourself.',
+                    'repurpose_role' => 'Its creator’s role can no longer manage repurposes, so it stopped. Resume it to run it as yourself.',
+                    'repeat_removed' => 'Its author left this workspace, so the next copy waits in Drafts. Schedule it to keep the series going.',
+                    'repeat_role' => 'Its author’s role can no longer publish without approval, so the next copy waits in Drafts. Schedule it to keep the series going.',
+                ],
+            ],
         ],
         'actions' => [
+            'open_repurpose' => 'Open repurpose',
             'open_channel' => 'Open channel',
             'open_post' => 'Open post',
             'view_post' => 'View post',
@@ -825,6 +855,8 @@ return [
             'title' => 'Disconnect',
             'description' => 'Deletes this channel’s posts, its queue and its Insights history.',
             'action' => 'Disconnect',
+            // Roles audit R-9: shown instead of the button to someone whose role can't disconnect channels.
+            'who_can' => 'Deletes this channel’s posts, its queue and its Insights history. Your role can’t disconnect channels; the account owner or an Admin can.',
         ],
         // What a disconnect deletes, inside the disconnect dialog.
         'impact' => [

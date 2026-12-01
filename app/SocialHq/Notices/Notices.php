@@ -229,6 +229,19 @@ class Notices
     }
 
     /**
+     * An automation (a repurpose, a repeating post) paused because its
+     * creator left or their role lost what it needs (AutomationAccess). Told
+     * to everyone who manages members, always: nobody chose the rules it
+     * would otherwise run on, so no switch turns it off.
+     *
+     * @param  array{automation: string, reason: string, creator: string, repurpose_id?: string}  $data
+     */
+    public static function automationPaused(User $manager, Workspace $workspace, array $data, ?Post $post = null): void
+    {
+        rescue(fn () => self::record($manager, NoticeKind::AutomationPaused, $workspace->id, $data, $post?->id, $post?->social_account_id));
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     private static function record(User $user, NoticeKind $kind, string $workspaceId, array $data, ?string $postId = null, ?string $accountId = null): void

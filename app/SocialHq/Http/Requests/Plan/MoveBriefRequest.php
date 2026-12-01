@@ -30,7 +30,7 @@ class MoveBriefRequest extends FormRequest
         $workspace = $user?->currentWorkspace;
 
         if ($workspace !== null && ! PlanAccess::canWorkOnCreatives($user, $workspace) && ! PlanAccess::canApprove($user, $workspace)) {
-            throw new AuthorizationException(PlanAccess::refusal(PlanWork::Creative));
+            throw new AuthorizationException(PlanAccess::refusal(PlanWork::Creative, $workspace));
         }
 
         return true;

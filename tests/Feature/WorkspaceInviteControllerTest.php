@@ -59,7 +59,7 @@ test('members page shows members and invites', function () {
         ->has('invites')
         ->has('owner')
         // Social HQ roles: the company's roles, with the ones this person may give.
-        ->has('roles', 5, fn ($role) => $role
+        ->has('roles', 6, fn ($role) => $role
             ->hasAll(['id', 'key', 'name', 'description', 'built_in', 'fixed', 'changed', 'permissions', 'defaults', 'assignable'])
         )
         ->has('catalog', 6)
@@ -350,8 +350,10 @@ test('removing admin access pauses the member api keys instead of revoking them 
         ->put(route('app.members.update', $member), ['is_admin' => '0', 'requires_approval' => '0'])
         ->assertRedirect();
 
-    // The API refuses it while the role lacks "Manage API keys" (WorkspacePolicy::useApiKeys).
-    expect(inviteControllerMemberFlags($this->workspace, $member))->toBe(['is_admin' => false, 'requires_approval' => false])
+    // Social HQ (roles audit R-29): TryPost's "member" flags pick Editor, who needs approval, whatever
+    // SOCIALHQ_MEMBERS_ALWAYS_REVIEWED says. The key pauses: the API refuses it while the role lacks
+    // "Manage API keys" (WorkspacePolicy::useApiKeys).
+    expect(inviteControllerMemberFlags($this->workspace, $member))->toBe(['is_admin' => false, 'requires_approval' => true])
         ->and($token->fresh()->revoked)->toBeFalse()
         ->and($member->fresh()->can('useApiKeys', $this->workspace))->toBeFalse();
 });

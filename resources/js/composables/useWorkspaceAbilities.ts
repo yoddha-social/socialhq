@@ -44,6 +44,8 @@ export const useWorkspaceAbilities = () => {
                 permissions.value.has('repurpose.manage'),
         ),
         canManageAccounts: can('channels.manage'),
+        // Social HQ (roles audit R-9): a disconnect deletes the channel's posts and Insights.
+        canDisconnectChannels: can('channels.disconnect'),
         canManageWebhooks: can('webhooks.manage'),
         canManageApiKeys: can('api_keys.manage'),
         canManageTeam: can('team.manage'),

@@ -48,6 +48,16 @@ class Role extends Model
      */
     protected $fillable = ['name', 'description'];
 
+    /**
+     * What people may do changes with a role's switches: anything remembered
+     * for this request or job is read again (AccessMemo).
+     */
+    protected static function booted(): void
+    {
+        static::saved(AccessMemo::forget(...));
+        static::deleted(AccessMemo::forget(...));
+    }
+
     protected function casts(): array
     {
         return [

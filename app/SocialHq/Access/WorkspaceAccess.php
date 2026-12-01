@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\SocialHq\Access;
 
+use App\Models\Account;
 use App\Models\User;
 use App\Models\Workspace;
-use App\SocialHq\Approval\ApprovalRules;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -18,14 +18,16 @@ use Illuminate\Support\Facades\DB;
  * - the account owner holds every permission;
  * - a member holds their role's permissions;
  * - a membership without a role (rows written before roles, or by code that
- *   only sets the flags) falls back to its flags, exactly as before roles:
- *   an admin holds everything, a member who publishes directly what Manager
- *   held then (without brand.edit), any other member writes and plans;
+ *   only sets the flags) holds what the upgrade would have given it: Admin's
+ *   permissions for an admin, the company's Editor role for anyone else
+ *   (roles audit 2026-12-01, BE-8 and R-29: never the old flags' wider set,
+ *   and SOCIALHQ_MEMBERS_ALWAYS_REVIEWED no longer decides);
  * - anyone else, a role of another company, or a role id whose role is
  *   gone, holds nothing (fail closed, never the flags).
  *
  * Seeing the workspace comes with membership ($isMember). Agents (API keys,
- * MCP) are capped on top of this by ApprovalRules and AdminSettings.
+ * MCP) are capped on top of this by ApprovalRules and AdminSettings. The
+ * answer is remembered for the rest of the request or job (AccessMemo).
  */
 final readonly class WorkspaceAccess
 {
@@ -41,11 +43,28 @@ final readonly class WorkspaceAccess
 
     public static function of(User $user, Workspace $workspace): self
     {
+        return AccessMemo::remember(
+            "access:{$user->id}:{$user->account_id}:{$workspace->id}:{$workspace->account_id}",
+            fn (): self => self::read($user, $workspace),
+        );
+    }
+
+    /**
+     * Drops what the current request or job remembered (AccessMemo), after a
+     * change to someone's role or membership in it.
+     */
+    public static function forget(): void
+    {
+        AccessMemo::forget();
+    }
+
+    private static function read(User $user, Workspace $workspace): self
+    {
         if ($workspace->account_id !== $user->account_id) {
             return self::none();
         }
 
-        if ($user->ownsAccountOf($workspace)) {
+        if (self::ownsAccount($user, $workspace)) {
             return self::owner();
         }
 
@@ -55,7 +74,6 @@ final readonly class WorkspaceAccess
             ->where('user_workspace.workspace_id', $workspace->id)
             ->first([
                 'user_workspace.is_admin',
-                'user_workspace.requires_approval',
                 'user_workspace.shq_role_id',
                 'shq_roles.id as role_id',
                 'shq_roles.account_id as role_account_id',
@@ -85,7 +103,7 @@ final readonly class WorkspaceAccess
             'position' => $membership->role_position,
         ]);
 
-        return self::forMembership($workspace, (bool) $membership->is_admin, (bool) $membership->requires_approval, $role);
+        return self::forMembership($workspace, (bool) $membership->is_admin, $role);
     }
 
     /**
@@ -101,7 +119,7 @@ final readonly class WorkspaceAccess
             return self::none();
         }
 
-        if ($user->ownsAccountOf($workspace)) {
+        if (self::ownsAccount($user, $workspace)) {
             return self::owner();
         }
 
@@ -117,13 +135,16 @@ final readonly class WorkspaceAccess
             return new self(false, true, null, []);
         }
 
-        return self::forMembership($workspace, (bool) ($pivot->is_admin ?? false), (bool) ($pivot->requires_approval ?? false), $role);
+        return self::forMembership($workspace, (bool) ($pivot->is_admin ?? false), $role, $roles);
     }
 
-    private static function forMembership(Workspace $workspace, bool $isAdmin, bool $flaggedForApproval, ?Role $role): self
+    /**
+     * @param  Collection<string, Role>|null  $roles
+     */
+    private static function forMembership(Workspace $workspace, bool $isAdmin, ?Role $role, ?Collection $roles = null): self
     {
         if ($role === null) {
-            return new self(false, true, null, self::legacyPermissions($isAdmin, $flaggedForApproval));
+            return new self(false, true, null, self::roleLessPermissions($workspace, $isAdmin, $roles));
         }
 
         // A role of another company grants nothing (fail closed), but the person stays a member.
@@ -135,32 +156,47 @@ final readonly class WorkspaceAccess
     }
 
     /**
-     * What a membership without a role held before roles existed.
+     * What a membership without a role holds: what the upgrade gives the same
+     * flags, Admin for an admin and the company's Editor role (its defaults
+     * until the company has its roles) for anyone else.
      *
+     * @param  Collection<string, Role>|null  $roles
      * @return list<string>
      */
-    public static function legacyPermissions(bool $isAdmin, bool $flaggedForApproval): array
+    private static function roleLessPermissions(Workspace $workspace, bool $isAdmin, ?Collection $roles): array
     {
         if ($isAdmin) {
             return Permission::all();
         }
 
-        if (ApprovalRules::memberPublishesDirectly($flaggedForApproval)) {
-            return [
-                Permission::PostsCreate,
-                Permission::PostsPublish,
-                Permission::PostsApprove,
-                Permission::RepurposeManage,
-                Permission::PlanManage,
-                Permission::PlanCopy,
-                Permission::PlanCreative,
-                Permission::PlanApprove,
-                Permission::Comment,
-                Permission::AiUse,
-            ];
+        $editor = $roles?->first(fn (Role $role): bool => $role->key === BuiltInRole::Editor && $role->account_id === $workspace->account_id)
+            ?? Role::query()->forAccount($workspace->account_id)->where('key', BuiltInRole::Editor->value)->first();
+
+        return $editor?->grantedPermissions() ?? BuiltInRole::Editor->defaultPermissions();
+    }
+
+    /**
+     * Whether the user owns the workspace's company, read once per request or
+     * job for the company (a page checking every member asked it per member).
+     */
+    private static function ownsAccount(User $user, Workspace $workspace): bool
+    {
+        if ($workspace->account_id !== $user->account_id) {
+            return false;
         }
 
-        return [Permission::PostsCreate, Permission::PlanManage, Permission::PlanCopy, Permission::PlanCreative, Permission::Comment, Permission::AiUse];
+        if ($user->relationLoaded('account')) {
+            return $user->account?->owner_id === $user->id;
+        }
+
+        $ownerId = AccessMemo::remember(
+            "owner:{$workspace->account_id}",
+            fn (): ?string => $workspace->relationLoaded('account')
+                ? $workspace->account?->owner_id
+                : Account::query()->whereKey($workspace->account_id)->value('owner_id'),
+        );
+
+        return $ownerId === $user->id;
     }
 
     private static function owner(): self

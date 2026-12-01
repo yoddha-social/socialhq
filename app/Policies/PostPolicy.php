@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Enums\Post\Status;
 use App\Models\Post;
 use App\Models\User;
+use App\SocialHq\Access\WorkspaceAccess;
 use Illuminate\Auth\Access\Response;
 
 class PostPolicy
@@ -14,7 +15,8 @@ class PostPolicy
     /**
      * Authorize viewing a post. The post must live in the user's current
      * workspace; cross-workspace lookups deny as 404 so we don't leak
-     * existence across tenants.
+     * existence across tenants. Social HQ (roles audit BE-9): the user must
+     * still be a member of it, as on every other page of the workspace.
      */
     public function view(User $user, Post $post): bool|Response
     {
@@ -22,7 +24,7 @@ class PostPolicy
             return Response::denyAsNotFound();
         }
 
-        return true;
+        return $this->isMember($user);
     }
 
     /**
@@ -75,10 +77,36 @@ class PostPolicy
     }
 
     /**
-     * Authorize approving or rejecting a pending post: tenancy guard (404 across
-     * tenants) then the approver gate (members who publish directly).
+     * Authorize approving a pending post: tenancy guard (404 across tenants),
+     * then the approver gate (the role's "Approve posts", which stands on its
+     * own). Social HQ (roles audit R-8): nobody approves a request they made
+     * themselves unless their role publishes directly anyway.
      */
     public function approve(User $user, Post $post): bool|Response
+    {
+        $decides = $this->reject($user, $post);
+
+        if ($decides !== true) {
+            return $decides;
+        }
+
+        $workspace = $user->currentWorkspace;
+
+        if ($post->status === Status::PendingApproval
+            && $post->approvalRequester()?->id === $user->id
+            && ! $user->publishesDirectlyAsPersonIn($workspace)) {
+            return Response::deny(__('socialhq_roles.denied.approve_own'));
+        }
+
+        return true;
+    }
+
+    /**
+     * Authorize sending a pending post back: tenancy guard (404 across
+     * tenants) then the approver gate. The rule against approving your own
+     * request doesn't apply: sending it back only withdraws it.
+     */
+    public function reject(User $user, Post $post): bool|Response
     {
         if ($post->workspace_id !== $user->current_workspace_id) {
             return Response::denyAsNotFound();
@@ -102,5 +130,15 @@ class PostPolicy
         }
 
         return $post->approvalRequester()?->id !== $user->id;
+    }
+
+    /**
+     * Social HQ: the selected workspace is one the user still belongs to.
+     */
+    private function isMember(User $user): bool
+    {
+        $workspace = $user->currentWorkspace;
+
+        return $workspace !== null && WorkspaceAccess::of($user, $workspace)->isMember;
     }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\SocialHq\Access;
 
 use App\Models\Workspace;
-use App\SocialHq\Approval\ApprovalRules;
+use App\SocialHq\Automations\AutomationAccess;
 use App\SocialHq\Members\MemberApiKeys;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -88,15 +88,14 @@ final class Roles
 
     /**
      * The built-in role matching TryPost's membership flags, for callers that
-     * still speak in flags (the "Edit access" dialog, access requests).
+     * still speak in flags (the "Edit access" dialog, access requests, invites
+     * from before roles): Admin for an admin, Editor for anyone else, as the
+     * upgrade gave them. SOCIALHQ_MEMBERS_ALWAYS_REVIEWED no longer decides it
+     * (roles audit 2026-12-01, R-29); `$requiresApproval` is kept for callers.
      */
-    public static function forFlags(string $accountId, bool $isAdmin, bool $requiresApproval): Role
+    public static function forFlags(string $accountId, bool $isAdmin, bool $requiresApproval = true): Role
     {
-        return self::builtIn($accountId, match (true) {
-            $isAdmin => BuiltInRole::Admin,
-            ApprovalRules::memberPublishesDirectly($requiresApproval) => BuiltInRole::Manager,
-            default => BuiltInRole::Editor,
-        });
+        return self::builtIn($accountId, $isAdmin ? BuiltInRole::Admin : BuiltInRole::Editor);
     }
 
     /**
@@ -143,6 +142,7 @@ final class Roles
                 ->where('workspace_id', $workspace->id)
                 ->where('user_id', $userId)
                 ->update([...self::membershipColumns($current), 'updated_at' => now()]);
+            WorkspaceAccess::forget();
 
             if ($membership->shq_role_id !== $current->id) {
                 $from = $membership->shq_role_id === null ? null : Role::query()->find($membership->shq_role_id);
@@ -155,6 +155,9 @@ final class Roles
 
                 AccessLog::memberRoleChanged($workspace, $userId, $from, $current, $apiKeys);
             }
+
+            // Their automations stop when the new role can't run them (roles audit R-20).
+            AutomationAccess::afterAccessChange($workspace, $userId);
         });
     }
 
@@ -170,5 +173,7 @@ final class Roles
 
         DB::table('user_workspace')->where('shq_role_id', $role->id)->update($columns);
         DB::table('invites')->where('shq_role_id', $role->id)->update($columns);
+
+        AutomationAccess::afterRoleChange($role);
     }
 }

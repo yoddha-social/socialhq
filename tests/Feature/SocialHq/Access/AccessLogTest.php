@@ -25,7 +25,7 @@ beforeEach(function () {
 
 function accessLogMember(Workspace $workspace, BuiltInRole $role): User
 {
-    $member = workspaceMember($workspace, 'approval', ['name' => 'Rojan Karki', 'email' => 'rojan@example.com']);
+    $member = workspaceMemberWithoutRole($workspace, 'approval', ['name' => 'Rojan Karki', 'email' => 'rojan@example.com']);
     Roles::assign($workspace, $member->id, Roles::builtIn($workspace->account_id, $role));
 
     return $member->fresh();
@@ -150,7 +150,7 @@ test('an access request is never approved with a role above the approver or of a
     $admin = accessLogMember($this->workspace, BuiltInRole::Admin);
     $lead = Role::factory()->withPermissions([Permission::PostsCreate, Permission::TeamManage])
         ->create(['account_id' => $this->workspace->account_id, 'name' => 'Lead']);
-    $leadMember = workspaceMember($this->workspace, 'approval');
+    $leadMember = workspaceMemberWithoutRole($this->workspace, 'approval');
     Roles::assign($this->workspace, $leadMember->id, $lead);
     $person = User::factory()->create(['account_id' => $this->owner->account_id, 'email_verified_at' => now()]);
     $request = AccessRequest::query()->create(['account_id' => $this->owner->account_id, 'user_id' => $person->id, 'name' => $person->name, 'email' => $person->email]);

@@ -8,6 +8,7 @@ import {
     IconCircleCheck,
     IconHourglass,
     IconMessage,
+    IconPlayerPause,
     IconPlugConnected,
     IconPlugConnectedX,
     IconThumbUp,
@@ -46,6 +47,7 @@ const ICONS: Record<string, Component> = {
     role_changed: IconUserCog,
     workspace_added: IconUserPlus,
     workspace_removed: IconUserMinus,
+    automation_paused: IconPlayerPause,
 };
 
 const TONES: Record<NoticeTone, string> = {

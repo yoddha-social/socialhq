@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly(false)]
 #[IsDestructive(true)]
 #[IsOpenWorld(false)]
-#[Description('Reject a post that is waiting for approval (status pending_approval). The post goes back to drafts for its author; no reason is stored. Only members who publish directly can reject.')]
+#[Description('Reject a post that is waiting for approval (status pending_approval). The post goes back to drafts for its author; no reason is stored. Only people whose role may approve posts can reject.')]
 class RejectPostTool extends Tool
 {
     use AuthorizesMcpTool;
@@ -42,7 +42,7 @@ class RejectPostTool extends Tool
             return Response::error('Post not found.');
         }
 
-        if ($denied = $this->denyUnlessCan($request, 'approve', $post, 'Post not found.')) {
+        if ($denied = $this->denyUnlessCan($request, 'reject', $post, 'Post not found.')) {
             return $denied;
         }
 

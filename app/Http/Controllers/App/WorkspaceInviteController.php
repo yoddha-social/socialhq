@@ -212,7 +212,8 @@ class WorkspaceInviteController extends Controller
 
     /**
      * Social HQ: the role a pending invite joins with; one from before roles
-     * by its flags, as accepting it would (roles audit R-1, BE-8).
+     * counts as the built-in role its flags match, so only someone who could
+     * give that role changes or cancels it (roles audit 2026-12-01, BE-8).
      */
     private function inviteRole(Invite $invite): Role
     {

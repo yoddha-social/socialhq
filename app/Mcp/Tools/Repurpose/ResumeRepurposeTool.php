@@ -50,7 +50,7 @@ class ResumeRepurposeTool extends Tool
         }
 
         try {
-            $repurpose = ResumeRepurpose::execute($repurpose);
+            $repurpose = ResumeRepurpose::execute($repurpose, $request->user());
         } catch (ValidationException $e) {
             return Response::error($e->getMessage());
         }

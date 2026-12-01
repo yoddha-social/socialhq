@@ -23,6 +23,7 @@ enum NoticeKind: string
     case RoleChanged = 'role_changed';
     case WorkspaceAdded = 'workspace_added';
     case WorkspaceRemoved = 'workspace_removed';
+    case AutomationPaused = 'automation_paused';
 
     /** The colour family of the notice's icon. */
     public function tone(): string
@@ -30,7 +31,7 @@ enum NoticeKind: string
         return match ($this) {
             self::PostPublished, self::PostApproved, self::ChannelConnected => 'success',
             self::PostFailed, self::ChannelDisconnected => 'danger',
-            self::PostsAtRisk, self::ApprovalRequested, self::PostRejected, self::WorkspaceRemoved => 'warning',
+            self::PostsAtRisk, self::ApprovalRequested, self::PostRejected, self::WorkspaceRemoved, self::AutomationPaused => 'warning',
             self::PostNote, self::RoleChanged => 'info',
             self::WorkspaceAdded => 'success',
         };

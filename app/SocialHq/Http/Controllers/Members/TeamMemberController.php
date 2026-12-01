@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\SocialHq\Access\MemberRoles;
 use App\SocialHq\Http\Requests\Members\AddTeamMemberRequest;
+use App\SocialHq\Members\MemberRemoval;
 use App\SocialHq\Members\MemberWork;
 use App\SocialHq\Members\TeamMembers;
 use Illuminate\Http\JsonResponse;
@@ -55,6 +56,11 @@ class TeamMemberController extends Controller
 
         abort_unless($member instanceof User, 404);
 
-        return response()->json(MemberWork::of($workspace, $member));
+        return response()->json([
+            ...MemberWork::of($workspace, $member),
+            // Removing them here would delete their account, which only the owner or an Admin does.
+            'deletes_account' => MemberRemoval::deletesAccount($workspace, $member),
+            'may_delete_account' => MemberRemoval::mayDeleteAccounts($request->user(), $workspace),
+        ]);
     }
 }

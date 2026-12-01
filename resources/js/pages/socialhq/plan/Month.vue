@@ -177,6 +177,11 @@ const canShowApprove = computed(
 );
 /** Why Approve is disabled, as a lang key resolved in the template; null when it isn't. */
 const approveBlockedKey = computed<string | null>(() => {
+    // Someone else approves a plan you sent (owner decision 2026-12-01).
+    if (props.abilities.ownPlan) {
+        return 'socialhq_roles.denied.plan.approve_own';
+    }
+
     if (isGenerating.value) {
         return 'socialhq_plan.review.approve_generating';
     }

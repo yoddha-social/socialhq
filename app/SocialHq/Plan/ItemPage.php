@@ -55,7 +55,12 @@ final class ItemPage
             ],
             // The posts made from the item, with where each stands now.
             'itemPosts' => ItemPosts::forItemPage($item, $user, $workspace),
-            'abilities' => [...PlanAccess::abilities($user, $workspace), ...PlanAccess::itemAbilities($user, $item)],
+            'abilities' => [
+                ...PlanAccess::abilities($user, $workspace),
+                ...PlanAccess::itemAbilities($user, $item),
+                // Approving would be approving their own copy or creative (OwnWork, owner decision 2026-12-01).
+                ...self::ownWork($item, $user, $workspace),
+            ],
             'aiAvailable' => AiResponses::isUsable(AiTask::Write, $user, $workspace),
             // "Keywords for this post": what the copy writer gets, and the catalogue to change it from.
             'keywords' => KeywordPicker::panel($item->workspace, PostContext::forItem($item), is_array($item->seo_keywords) ? $item->seo_keywords : null),
@@ -132,6 +137,24 @@ final class ItemPage
                 'starts_on' => $item->event->starts_on->toDateString(),
                 'verified' => $item->event->isVerified(),
             ],
+        ];
+    }
+
+    /**
+     * @return array{ownCopy: bool, ownCreative: bool}
+     */
+    private static function ownWork(PlanItem $item, User $user, Workspace $workspace): array
+    {
+        if (OwnWork::exempt($user, $workspace)) {
+            return ['ownCopy' => false, 'ownCreative' => false];
+        }
+
+        $latest = $item->versions->sortByDesc('number')->first();
+        $round = $item->brief === null ? 0 : (int) $item->brief->files->max('round');
+
+        return [
+            'ownCopy' => $latest !== null && OwnWork::isOwnCopy($latest, $user),
+            'ownCreative' => $round > 0 && OwnWork::isOwnCreative($item->brief, $round, $user),
         ];
     }
 

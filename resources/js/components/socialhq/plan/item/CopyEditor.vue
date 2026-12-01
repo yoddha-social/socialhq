@@ -840,11 +840,13 @@ const confirmDecision = (note: string): void => {
                         }}
                     </Button>
                     <Button
-                        :disabled="latestHasGaps"
+                        :disabled="latestHasGaps || abilities.ownCopy"
                         :aria-describedby="
-                            latestHasGaps
-                                ? 'socialhq-copy-placeholders'
-                                : undefined
+                            abilities.ownCopy
+                                ? 'socialhq-copy-own'
+                                : latestHasGaps
+                                  ? 'socialhq-copy-placeholders'
+                                  : undefined
                         "
                         data-testid="item-copy-approve"
                         @click="openApprove"
@@ -878,6 +880,14 @@ const confirmDecision = (note: string): void => {
                 </Button>
             </div>
         </div>
+        <p
+            v-if="isInReview && abilities.canApprove && abilities.ownCopy"
+            id="socialhq-copy-own"
+            class="px-5 pb-3 text-xs text-muted-foreground"
+            data-testid="item-copy-approve-own"
+        >
+            {{ $t('socialhq_roles.denied.plan.approve_own') }}
+        </p>
         <p
             v-if="isInReview && !abilities.canApprove"
             class="px-5 pb-3 text-xs text-muted-foreground"

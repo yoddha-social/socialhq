@@ -156,6 +156,10 @@ export interface PlanItemAbilities {
     canEditCopy: boolean;
     canEditCreative: boolean;
     canCreatePost: boolean;
+    /** Approving the copy would be approving their own (OwnWork): the owner and Admins never. */
+    ownCopy?: boolean;
+    /** Approving the creative round would be approving their own files. */
+    ownCreative?: boolean;
 }
 
 /** The item page's abilities: the plan's and the item's own (ItemPage). */
@@ -164,6 +168,8 @@ export type PlanItemPageAbilities = PlanAbilities & PlanItemAbilities;
 /** The month page adds whether "Generate with AI" shows (PlanPage). */
 export interface PlanMonthAbilities extends PlanAbilities {
     canGenerate: boolean;
+    /** Approving would be approving a plan they sent, or one nobody sent (OwnWork). */
+    ownPlan?: boolean;
 }
 
 /** Where the brand's audience is, as the plan page needs it. */

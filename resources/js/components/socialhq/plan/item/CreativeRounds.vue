@@ -438,12 +438,27 @@ const confirmReopen = (): void => {
                         {{ $t('socialhq_production.creative.request_changes') }}
                     </Button>
                     <Button
+                        :disabled="abilities.ownCreative"
+                        :aria-describedby="
+                            abilities.ownCreative
+                                ? 'socialhq-creative-own'
+                                : undefined
+                        "
                         data-testid="item-creative-approve"
                         @click="openApprove"
                     >
                         <IconCheck />
                         {{ $t('socialhq_production.creative.approve') }}
                     </Button>
+                    <span
+                        v-if="abilities.ownCreative"
+                        id="socialhq-creative-own"
+                        class="text-xs text-muted-foreground"
+                        data-testid="item-creative-approve-own"
+                        >{{
+                            $t('socialhq_roles.denied.plan.approve_own')
+                        }}</span
+                    >
                 </template>
                 <Button
                     v-if="brief.stage === 'approved' && abilities.canApprove"

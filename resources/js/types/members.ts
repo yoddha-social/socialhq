@@ -52,6 +52,10 @@ export interface MemberWork {
     approvals: number;
     api_keys: number;
     other_workspaces: number;
+    /** Removing them here deletes their account (their last workspace of the company). */
+    deletes_account?: boolean;
+    /** Whether the viewer may make a removal that deletes an account: the owner or an Admin. */
+    may_delete_account?: boolean;
     items: { id: number; title: string; scheduled_on: string; url: string }[];
     briefs: { id: number; title: string; url: string }[];
     plan_url: string;

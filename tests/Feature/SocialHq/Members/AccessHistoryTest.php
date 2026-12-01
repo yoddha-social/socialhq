@@ -115,6 +115,9 @@ test('an expired invite is recorded once, with no actor', function () {
 test('the actor’s name stays after the actor is deleted', function () {
     $lead = accessHistoryMember($this->workspace, Role::factory()->withPermissions([Permission::TeamManage, Permission::Comment])->create(['account_id' => $this->owner->account_id]), ['name' => 'Ram Lead']);
     $viewer = accessHistoryMember($this->workspace, $this->roles['viewer']);
+    // They stay in another brand: removing someone from their last one is the owner's or an Admin's.
+    Workspace::factory()->create(['account_id' => $this->owner->account_id, 'user_id' => $this->owner->id])
+        ->members()->attach($viewer->id, Roles::membershipColumns($this->roles['viewer']));
     $this->actingAs($lead)->delete(route('app.members.remove', $viewer))->assertSessionHasNoErrors();
 
     $lead->delete();

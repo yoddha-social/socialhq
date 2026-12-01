@@ -11,18 +11,22 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\Workspace;
 use App\SocialHq\Access\Permission;
+use App\SocialHq\Inbox\WaitingForYou;
 use App\SocialHq\Mcp\Tools\Plan\SavePlanItemCopyTool;
 use App\SocialHq\Mcp\Tools\Plan\SubmitPlanItemCopyTool;
 use App\SocialHq\Plan\ContentPlan;
 use App\SocialHq\Plan\CopyStatus;
 use App\SocialHq\Plan\ItemPosts;
+use App\SocialHq\Plan\ItemStatus;
 use App\SocialHq\Plan\ItemVersion;
 use App\SocialHq\Plan\PlanAccess;
 use App\SocialHq\Plan\PlanItem;
+use App\SocialHq\Plan\PlanStatus;
 use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Production\Brief;
 use App\SocialHq\Production\BriefStage;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -54,6 +58,11 @@ beforeEach(function () {
     $this->theirs = PlanItem::factory()->for($this->plan, 'plan')->create(['owner_id' => $this->otherEditor->id, 'social_account_id' => $this->channel->id, 'content_type' => ContentType::LinkedInPost]);
     $this->unassigned = PlanItem::factory()->for($this->plan, 'plan')->create(['owner_id' => null, 'social_account_id' => $this->channel->id, 'content_type' => ContentType::LinkedInPost]);
 });
+
+function planRolesLatestVersion(PlanItem $item): int
+{
+    return (int) ItemVersion::query()->where('item_id', $item->id)->orderByDesc('number')->value('id');
+}
 
 function planRolesCopy(string $caption = 'Dashain is here. Fresh momos, delivered.'): array
 {
@@ -196,6 +205,94 @@ test('moving their own card, a Designer places only that card: the others keep t
         ->assertOk();
 
     expect($todo())->toBe([$theirs2->id, $mine->id, $theirs1->id]);
+});
+
+test('nobody approves copy they wrote, unless they are the owner or an Admin (owner decision 2026-12-01)', function () {
+    $this->actingAs($this->manager)->post(route('socialhq.plan.items.versions.store', $this->theirs->id), planRolesCopy())->assertSessionHasNoErrors();
+    $this->actingAs($this->manager)->post(route('socialhq.plan.items.copy.submit', $this->theirs->id))->assertSessionHasNoErrors();
+
+    $this->actingAs($this->manager)
+        ->post(route('socialhq.plan.items.copy.approve', $this->theirs->id), ['version_id' => planRolesLatestVersion($this->theirs)])
+        ->assertSessionHasErrors(['copy' => __('socialhq_roles.denied.plan.approve_own')]);
+
+    expect($this->theirs->fresh()->copy_status)->toBe(CopyStatus::InReview);
+
+    // "Waiting for you" lists it for other approvers only.
+    $approver = memberWithRole($this->workspace, 'approver');
+    expect(WaitingForYou::sections($this->manager, $this->workspace)['copy'])->toBe([])
+        ->and(WaitingForYou::sections($approver, $this->workspace)['copy'])->toHaveCount(1);
+
+    // Someone else approves it; the owner and Admins may approve their own.
+    $this->actingAs($approver)
+        ->post(route('socialhq.plan.items.copy.approve', $this->theirs->id), ['version_id' => planRolesLatestVersion($this->theirs)])
+        ->assertSessionHasNoErrors();
+
+    expect($this->theirs->fresh()->copy_status)->toBe(CopyStatus::Approved);
+
+    $admin = memberWithRole($this->workspace, 'admin');
+    $this->actingAs($admin)->post(route('socialhq.plan.items.versions.store', $this->unassigned->id), planRolesCopy())->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post(route('socialhq.plan.items.copy.submit', $this->unassigned->id))->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post(route('socialhq.plan.items.copy.approve', $this->unassigned->id), ['version_id' => planRolesLatestVersion($this->unassigned)])->assertSessionHasNoErrors();
+
+    expect($this->unassigned->fresh()->copy_status)->toBe(CopyStatus::Approved);
+});
+
+test('nobody approves a creative round with their own files, unless they are the owner or an Admin', function () {
+    $brief = Brief::factory()->for($this->theirs, 'item')->create(['assignee_id' => $this->manager->id, 'stage' => BriefStage::Todo]);
+    $this->actingAs($this->manager)
+        ->post(route('socialhq.plan.items.brief.files.store', $this->theirs->id), ['file' => UploadedFile::fake()->image('draft.png', 200, 250)])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($this->manager)->post(route('socialhq.plan.items.brief.submit', $this->theirs->id))->assertSessionHasNoErrors();
+
+    $this->actingAs($this->manager)
+        ->post(route('socialhq.plan.items.brief.approve', $this->theirs->id), ['round' => 1])
+        ->assertSessionHasErrors(['creative' => __('socialhq_roles.denied.plan.approve_own')]);
+    // Nor through the board.
+    $this->actingAs($this->manager)
+        ->putJson(route('socialhq.plan.board.move', $brief->id), ['stage' => 'approved', 'ordered_ids' => [$brief->id], 'round' => 1])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['creative' => __('socialhq_roles.denied.plan.approve_own')]);
+
+    expect($brief->fresh()->stage)->toBe(BriefStage::InReview);
+
+    $this->actingAs(memberWithRole($this->workspace, 'approver'))
+        ->post(route('socialhq.plan.items.brief.approve', $this->theirs->id), ['round' => 1])
+        ->assertSessionHasNoErrors();
+
+    expect($brief->fresh()->stage)->toBe(BriefStage::Approved);
+});
+
+test('nobody approves a plan they sent for review, or one nobody sent, unless they are the owner or an Admin', function () {
+    $this->theirs->update(['status' => ItemStatus::Planned]);
+    $month = $this->month->format('Y-m');
+
+    // Approving a draft would send and approve it at once.
+    $this->actingAs($this->manager)
+        ->post(route('socialhq.plan.approve', $month))
+        ->assertSessionHasErrors(['plan' => __('socialhq_roles.denied.plan.approve_own')]);
+
+    $this->actingAs($this->manager)->post(route('socialhq.plan.submit', $month))->assertSessionHasNoErrors();
+    $this->actingAs($this->manager)
+        ->post(route('socialhq.plan.approve', $month))
+        ->assertSessionHasErrors(['plan' => __('socialhq_roles.denied.plan.approve_own')]);
+
+    expect($this->plan->fresh()->status)->toBe(PlanStatus::InReview);
+
+    $this->actingAs(memberWithRole($this->workspace, 'approver'))
+        ->post(route('socialhq.plan.approve', $month))
+        ->assertSessionHasNoErrors();
+
+    expect($this->plan->fresh()->status)->toBe(PlanStatus::Approved);
+});
+
+test('the owner approves a draft plan directly', function () {
+    $this->theirs->update(['status' => ItemStatus::Planned]);
+
+    $this->actingAs($this->owner)
+        ->post(route('socialhq.plan.approve', $this->month->format('Y-m')))
+        ->assertSessionHasNoErrors();
+
+    expect($this->plan->fresh()->status)->toBe(PlanStatus::Approved);
 });
 
 test('a role without “Comment” is refused on items, post notes and the assistant; a Viewer comments', function () {

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\SocialHq\Http\Requests\Plan\UpdatePlanGoalsRequest;
 use App\SocialHq\Plan\ContentPlan;
 use App\SocialHq\Plan\ItemStatus;
+use App\SocialHq\Plan\OwnWork;
 use App\SocialHq\Plan\PlanAccess;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\PlanPage;
@@ -76,10 +77,14 @@ class PlanController extends Controller
         $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $found = PlanMonth::find($workspace, PlanMonth::parse($month, $request->user()));
 
-        DB::transaction(function () use ($found, $request): void {
+        DB::transaction(function () use ($found, $request, $workspace): void {
             $plan = $found === null ? null : ContentPlan::query()->lockForUpdate()->find($found->id);
 
             $this->ensureHasPlannedItems($plan);
+
+            if ($plan->status !== PlanStatus::Approved && OwnWork::isOwnPlan($plan, $request->user()) && ! OwnWork::exempt($request->user(), $workspace)) {
+                throw ValidationException::withMessages(['plan' => OwnWork::refusal()]);
+            }
 
             if ($plan->isGenerating()) {
                 throw ValidationException::withMessages(['plan' => __('socialhq_plan.errors.generating')]);

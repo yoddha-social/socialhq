@@ -6,6 +6,7 @@ namespace App\SocialHq\Production;
 
 use App\Models\User;
 use App\SocialHq\Plan\ItemReview;
+use App\SocialHq\Plan\OwnWork;
 use App\SocialHq\Plan\ReviewKind;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -270,6 +271,12 @@ final class BriefRounds
 
             if ($shownRound !== null && $shownRound !== $locked->currentRound()) {
                 throw ValidationException::withMessages(['creative' => __('socialhq_production.review.errors.changed')]);
+            }
+
+            if ($to === BriefStage::Approved
+                && OwnWork::isOwnCreative($locked, $locked->currentRound(), $user)
+                && ! OwnWork::exempt($user, $locked->workspace()->firstOrFail())) {
+                throw ValidationException::withMessages(['creative' => OwnWork::refusal()]);
             }
 
             self::moveTo($locked, $to, $user);

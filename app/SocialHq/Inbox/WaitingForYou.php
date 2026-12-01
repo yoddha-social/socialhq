@@ -12,6 +12,7 @@ use App\SocialHq\Events\EventFlag;
 use App\SocialHq\Plan\ContentPlan;
 use App\SocialHq\Plan\CopyStatus;
 use App\SocialHq\Plan\ItemStatus;
+use App\SocialHq\Plan\OwnWork;
 use App\SocialHq\Plan\PlanAccess;
 use App\SocialHq\Plan\PlanItem;
 use App\SocialHq\Plan\PlanStatus;
@@ -52,15 +53,15 @@ final class WaitingForYou
         $designer = PlanAccess::canWorkOnCreatives($user, $workspace);
 
         return [
-            'plans' => $approver ? self::plans($workspace)->with('submitter')->orderBy('month')->limit(self::LIMIT)->get()
+            'plans' => $approver ? self::plansFor($workspace, $user)->with('submitter')->orderBy('month')->limit(self::LIMIT)->get()
                 ->map(fn (ContentPlan $plan): array => [
                     'id' => $plan->id,
                     'month' => $plan->month->format('Y-m'),
                     'by' => $plan->submitter?->name,
                     'at' => $plan->submitted_at?->toIso8601String(),
                 ])->values()->all() : [],
-            'copy' => $approver ? self::itemRows(self::copyInReview($workspace)) : [],
-            'creatives' => $approver ? self::briefRows(self::briefs($workspace, BriefStage::InReview)) : [],
+            'copy' => $approver ? self::itemRows(self::copyInReviewFor($workspace, $user)) : [],
+            'creatives' => $approver ? self::briefRows(self::creativesInReviewFor($workspace, $user)) : [],
             'posts' => $postApprover ? self::pendingPosts($workspace)->with('socialAccount')->orderBy('scheduled_at')->limit(self::LIMIT)->get()
                 ->map(fn (Post $post): array => [
                     'id' => $post->id,
@@ -89,9 +90,9 @@ final class WaitingForYou
         $count = 0;
 
         if (PlanAccess::canApprove($user, $workspace)) {
-            $count += self::plans($workspace)->count()
-                + self::copyInReview($workspace)->count()
-                + self::briefs($workspace, BriefStage::InReview)->count()
+            $count += self::plansFor($workspace, $user)->count()
+                + self::copyInReviewFor($workspace, $user)->count()
+                + self::creativesInReviewFor($workspace, $user)->count()
                 + self::eventFlags($workspace)->count();
         }
 
@@ -130,9 +131,9 @@ final class WaitingForYou
         ));
 
         if (PlanAccess::canApprove($user, $workspace)) {
-            $months->push(...self::plans($workspace)->pluck('month')->map(fn ($month): string => $month->format('Y-m'))->all());
-            $months->push(...$itemMonths(self::copyInReview($workspace)));
-            $months->push(...$briefMonths(self::briefs($workspace, BriefStage::InReview)));
+            $months->push(...self::plansFor($workspace, $user)->pluck('month')->map(fn ($month): string => $month->format('Y-m'))->all());
+            $months->push(...$itemMonths(self::copyInReviewFor($workspace, $user)));
+            $months->push(...$briefMonths(self::creativesInReviewFor($workspace, $user)));
         }
 
         if (PlanAccess::canWriteCopy($user, $workspace)) {
@@ -156,6 +157,44 @@ final class WaitingForYou
     {
         return $planIds === [] ? [] : ContentPlan::query()->whereIn('id', $planIds)->pluck('month')
             ->map(fn ($month): string => $month->format('Y-m'))->all();
+    }
+
+    /**
+     * What waits for this approver: work they did themselves waits for someone
+     * else (OwnWork, owner decision 2026-12-01), unless they are the owner or an Admin.
+     *
+     * @return Builder<ContentPlan>
+     */
+    private static function plansFor(Workspace $workspace, User $user): Builder
+    {
+        return self::plans($workspace)
+            ->unless(OwnWork::exempt($user, $workspace), fn (Builder $query) => $query->where(
+                fn (Builder $others) => $others->whereNull('submitted_by')->orWhere('submitted_by', '!=', $user->id),
+            ));
+    }
+
+    /**
+     * @return Builder<PlanItem>
+     */
+    private static function copyInReviewFor(Workspace $workspace, User $user): Builder
+    {
+        return self::copyInReview($workspace)
+            ->unless(OwnWork::exempt($user, $workspace), fn (Builder $query) => $query->whereRaw(
+                '(select created_by from shq_item_versions where shq_item_versions.item_id = shq_plan_items.id order by number desc limit 1) is distinct from ?',
+                [$user->id],
+            ));
+    }
+
+    /**
+     * @return Builder<Brief>
+     */
+    private static function creativesInReviewFor(Workspace $workspace, User $user): Builder
+    {
+        return self::briefs($workspace, BriefStage::InReview)
+            ->unless(OwnWork::exempt($user, $workspace), fn (Builder $query) => $query->whereRaw(
+                'not exists (select 1 from shq_brief_files where shq_brief_files.brief_id = shq_briefs.id and shq_brief_files.uploaded_by = ? and shq_brief_files.round = (select max(round) from shq_brief_files latest where latest.brief_id = shq_briefs.id))',
+                [$user->id],
+            ));
     }
 
     /**

@@ -22,6 +22,7 @@ use App\SocialHq\Access\Roles;
 use App\SocialHq\Access\WorkspaceAccess;
 use App\SocialHq\Members\AccessNotices;
 use App\SocialHq\Members\InviteAccess;
+use App\SocialHq\Members\MemberRemoval;
 use App\SocialHq\Members\TeamMembers;
 use App\SocialHq\Members\UpgradeRoles;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -294,6 +295,13 @@ class WorkspaceInviteController extends Controller
 
         if (! MemberRoles::mayManage($request->user(), $workspace, $userId)) {
             return back()->withErrors(['member' => __('socialhq_roles.errors.member_above_your_access')]);
+        }
+
+        // Social HQ: removing someone from their last brand deletes their account: the owner or an Admin only.
+        $member = User::query()->findOrFail($userId);
+
+        if (MemberRemoval::deletesAccount($workspace, $member) && ! MemberRemoval::mayDeleteAccounts($request->user(), $workspace)) {
+            return back()->withErrors(['member' => __('socialhq_members.remove.deletes_account_admin_only', ['name' => $member->name, 'workspace' => $workspace->name])]);
         }
 
         // The log entry is read before (removing can delete the user) and written after it.

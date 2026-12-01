@@ -70,6 +70,8 @@ return [
         'other_workspaces' => 'They can’t open :workspace any more. Their other workspaces stay as they are.',
         'last_workspace' => ':workspace is their only workspace, so their account is deleted too. To bring them back, invite them again.',
         'submit' => 'Remove :name',
+        'last_workspace_admin_only' => ':workspace is their only workspace, so removing them deletes their account. Only the account owner or an Admin can do that.',
+        'deletes_account_admin_only' => ':workspace is :name’s only workspace, so removing them deletes their account. Only the account owner or an Admin can do that.',
     ],
     'delete_role' => [
         'people' => '{1} 1 person has this role|[0,*] :count people have this role',

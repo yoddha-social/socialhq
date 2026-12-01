@@ -77,7 +77,12 @@ final class PlanPage
             'pillars' => PlanOptions::pillars($profile),
             'cadence' => PlanOptions::cadence($profile, $channels),
             'creatives' => array_map(fn (CreativeKind $kind): string => $kind->value, CreativeKind::cases()),
-            'abilities' => [...$abilities, 'canGenerate' => $abilities['canManage'] && $aiAvailable],
+            'abilities' => [
+                ...$abilities,
+                'canGenerate' => $abilities['canManage'] && $aiAvailable,
+                // Approving would be approving their own plan (OwnWork, owner decision 2026-12-01).
+                'ownPlan' => $plan !== null && OwnWork::isOwnPlan($plan, $user) && ! OwnWork::exempt($user, $workspace),
+            ],
             'ai' => ['available' => $aiAvailable, 'hourlyLimit' => PlanGenerationController::HOURLY_LIMIT],
             // Posting times are written in the main audience zone and shown in the viewer's too.
             'audience' => [

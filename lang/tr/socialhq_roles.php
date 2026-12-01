@@ -124,6 +124,7 @@ return [
             'creative' => 'Your role can’t work on creatives. :who',
             'creative_not_assigned' => 'This brief isn’t assigned to you, so you can’t work on it. Someone who manages the plan can assign it to you.',
             'approve' => 'Your role can’t approve plan work. Someone who approves plan work can.',
+            'approve_own' => 'This is your own work, so someone else approves it.',
             'comment' => 'Your role can’t comment. :who',
         ],
         'channels_disconnect' => 'Your role can’t disconnect channels: a disconnect deletes the channel’s posts and its Insights history. The account owner or an Admin can.',

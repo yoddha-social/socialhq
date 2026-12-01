@@ -52,6 +52,12 @@ const props = defineProps({
         type: String,
         default: 'confirm-delete-action',
     },
+
+    // Social HQ: the action can't run (the dialog says why); typing doesn't unlock it.
+    blocked: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 const emit = defineEmits(['deleted', 'closed']);
@@ -260,7 +266,7 @@ defineExpose({
                 <Button
                     variant="destructive"
                     :data-testid="actionTestId"
-                    :disabled="processing || !isConfirmed"
+                    :disabled="processing || !isConfirmed || blocked"
                     @click="remove"
                 >
                     {{ action }}

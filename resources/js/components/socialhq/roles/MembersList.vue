@@ -118,11 +118,22 @@ const {
 const firstName = (member: WorkspaceMember | null): string =>
     member?.name.split(' ')[0] || member?.name || '';
 
-const removeDescriptionKey = computed(() =>
-    removingWork.value?.other_workspaces === 0
-        ? 'socialhq_members.remove.last_workspace'
-        : 'socialhq_members.remove.other_workspaces',
+// Removing someone from their last workspace deletes their account: only the
+// owner or an Admin does that (owner decision 2026-12-01).
+const removeBlocked = computed(
+    () =>
+        removingWork.value?.deletes_account === true &&
+        removingWork.value.may_delete_account === false,
 );
+const removeDescriptionKey = computed(() => {
+    if (removeBlocked.value) {
+        return 'socialhq_members.remove.last_workspace_admin_only';
+    }
+
+    return removingWork.value?.other_workspaces === 0
+        ? 'socialhq_members.remove.last_workspace'
+        : 'socialhq_members.remove.other_workspaces';
+});
 const removingKeys = computed(() => removingWork.value?.api_keys ?? 0);
 
 const openRemoveMember = (member: WorkspaceMember): void => {
@@ -482,6 +493,7 @@ const resend = (invitation: WorkspaceInvitation): void => {
                 })
             "
             :cancel="$t('settings.members.cancel')"
+            :blocked="removeBlocked"
         >
             <div class="flex flex-col gap-3" data-testid="member-remove-work">
                 <p

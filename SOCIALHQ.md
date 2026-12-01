@@ -978,7 +978,9 @@ in `research/mockups/postqueen-ui/roles.html`).
   be Editor in one brand and Manager in another). Nobody hands out more
   access than they hold (`MemberRoles`): giving a role needs all its
   permissions, changing or removing a member all of theirs; nobody changes
-  their own role or the owner's. Before a role change, a removal or a role
+  their own role or the owner's. Removing someone from their last workspace of
+  the company deletes their account, so only the owner or an Admin does that
+  (`MemberRemoval`, owner decision 2026-12-01); the remove dialog says so. Before a role change, a removal or a role
   delete, the dialog shows the work the person holds there
   (`MemberWork`: open items they own, briefs assigned, posts they asked
   approval for or could approve, live API keys, other workspaces), with
@@ -1092,9 +1094,16 @@ Stricter than TryPost (`app/SocialHq/Approval/ApprovalRules.php`):
   another time), even when the approver can't publish directly
   (`ApprovePost` through `UpdatePost`, approving); changing its text still
   needs "Write posts".
-- Nobody approves their own request unless their role publishes directly
-  (`PostPolicy::approve`); anyone may send their own request back, which
-  withdraws it (`reject`).
+- Nobody approves a post they wrote or a request they made unless their
+  role publishes directly (`PostPolicy::approve`); whoever changes a pending
+  request asks for it from then on (`PostApproval::transition`). Anyone may
+  send their own request back, which withdraws it (`reject`).
+- **Plan work follows the same rule** (`Plan\OwnWork`, owner decision
+  2026-12-01): nobody approves copy they wrote, a creative round with their
+  files, or a plan they sent for review (or one nobody sent: approving a
+  draft sends it too), unless they are the owner or an Admin. The approve
+  buttons say so, and "Waiting for you" leaves their own work to the
+  others.
 - Every request, approval, rejection and withdrawal is recorded in
   `shq_approval_events` (who, when, from the app, an agent or the system).
   TryPost keeps only the latest approver and nothing about rejections.

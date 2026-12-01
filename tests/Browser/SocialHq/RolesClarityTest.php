@@ -78,8 +78,9 @@ test('the role editor asks before leaving with unsaved switches, and reads out w
     $this->actingAs($owner);
 
     $page = visit(route('socialhq.roles.show', $editor));
-    waitFor($page, '@role-switch-posts-approve');
-    $page->click('@role-switch-posts-approve');
+    waitFor($page, '@role-switch-repurpose-manage');
+    // Repurposes need "Publish without approval", which turns on with it and is read out.
+    $page->click('@role-switch-repurpose-manage');
     waitFor($page, '@role-save-bar');
     waitForText($page, '@role-dependency-status', __('socialhq_roles.permissions.posts.publish.label'));
 
@@ -88,7 +89,7 @@ test('the role editor asks before leaving with unsaved switches, and reads out w
     waitFor($page, '@role-unsaved-dialog');
     $page->click('@role-unsaved-keep');
     waitForGone($page, '@role-unsaved-dialog');
-    $page->assertAttribute('@role-switch-posts-approve', 'aria-checked', 'true');
+    $page->assertAttribute('@role-switch-repurpose-manage', 'aria-checked', 'true');
 
     $page->click('@roles-crumb-0');
     waitFor($page, '@role-unsaved-dialog');

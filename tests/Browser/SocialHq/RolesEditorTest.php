@@ -29,10 +29,11 @@ test('a switch turns on what it needs, says so, and saves', function () {
     $this->actingAs($owner);
 
     $page = visit(route('socialhq.roles.show', $editor));
-    waitFor($page, '@role-switch-posts-approve');
+    waitFor($page, '@role-switch-repurpose-manage');
     $page->assertMissing('@role-save-bar')
-        ->click('@role-switch-posts-approve');
+        ->click('@role-switch-repurpose-manage');
 
+    // Repurposes post without review, so they need "Publish without approval".
     waitFor($page, '@role-dependency-note');
     waitForState($page, '@role-switch-posts-publish', "element.getAttribute('aria-checked') === 'true'");
     $page->assertSeeIn('@role-dependency-note', 'Publish without approval')
@@ -40,11 +41,11 @@ test('a switch turns on what it needs, says so, and saves', function () {
         ->click('@role-save');
 
     waitForGone($page, '@role-save-bar');
-    waitForDatabase($page, fn (): bool => $editor->fresh()->grants(Permission::PostsApprove));
+    waitForDatabase($page, fn (): bool => $editor->fresh()->grants(Permission::RepurposeManage));
     $page->assertNoJavaScriptErrors();
 
     expect($editor->fresh()->grantedPermissions())->toBe([
-        Permission::PostsCreate, Permission::PostsPublish, Permission::PostsApprove, Permission::PlanCopy, Permission::Comment, Permission::AiUse,
+        Permission::PostsCreate, Permission::PostsPublish, Permission::RepurposeManage, Permission::PlanCopy, Permission::Comment, Permission::AiUse,
     ]);
 });
 
@@ -57,13 +58,14 @@ test('turning a switch off turns off what needs it, and discard brings it back',
     waitFor($page, '@role-switch-posts-create');
     $page->click('@role-switch-posts-create');
 
-    waitForState($page, '@role-switch-posts-approve', "element.getAttribute('aria-checked') === 'false'");
-    $page->assertAttribute('@role-switch-posts-publish', 'aria-checked', 'false')
-        ->assertAttribute('@role-switch-repurpose-manage', 'aria-checked', 'false')
+    waitForState($page, '@role-switch-posts-publish', "element.getAttribute('aria-checked') === 'false'");
+    // "Approve posts" stands on its own (roles audit R-8): it stays on.
+    $page->assertAttribute('@role-switch-repurpose-manage', 'aria-checked', 'false')
+        ->assertAttribute('@role-switch-posts-approve', 'aria-checked', 'true')
         ->click('@role-discard');
 
     waitForGone($page, '@role-save-bar');
-    $page->assertAttribute('@role-switch-posts-approve', 'aria-checked', 'true')
+    $page->assertAttribute('@role-switch-posts-publish', 'aria-checked', 'true')
         ->assertNoJavaScriptErrors();
 
     expect($manager->fresh()->grantedPermissions())->toBe(BuiltInRole::Manager->defaultPermissions());

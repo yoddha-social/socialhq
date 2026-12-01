@@ -7,7 +7,7 @@ namespace App\SocialHq\Plan\Ai;
 use App\Enums\PostPlatform\ContentType;
 use App\Enums\User\WeekStart;
 use App\Models\SocialAccount;
-use App\SocialHq\Events\CalendarEvent;
+use App\SocialHq\Events\EventGroup;
 use App\SocialHq\Knowledge\Audience\Audience;
 use App\SocialHq\Knowledge\BrandKnowledge;
 use App\SocialHq\Knowledge\Calendars\OldCalendars;
@@ -24,13 +24,14 @@ use Illuminate\Support\Collection;
 
 /**
  * Everything the AI planner is told for one call, as one JSON-ready array:
- * the days to plan (a week of the run), the team's goals, the brand, where
- * its audience is, its pillars, its channels with their cadence, formats,
- * the posts each still needs in these days and the days it has free, the
- * days' events (confirmed or not, flagged; only the audience's countries'
- * and international ones when asked), what is already planned, and, when
- * the run asks for them, how recent posts did and the team's old calendars.
- * What a run leaves out is not sent at all, to keep the prompt small.
+ * the days to plan (a week of the run), the team's instructions (the plan's
+ * strategy, the days off and the must-have posts of these days), the brand,
+ * where its audience is, its pillars, its channels with their cadence,
+ * formats, the posts each still needs in these days and the days it has
+ * free, the days' events (confirmed or not, flagged; only the audience's
+ * countries' and international ones when asked), what is already planned,
+ * and, when the run asks for them, how recent posts did and the team's old
+ * calendars. What a run leaves out is not sent at all, to keep the prompt small.
  */
 final class PlannerContext
 {
@@ -49,12 +50,14 @@ final class PlannerContext
      *     now: string,
      *     range: array{from: string, to: string},
      *     days: list<string>,
-     *     goals: string|null,
+     *     strategy: string|null,
+     *     days_off: list<string>,
+     *     must_haves: list<array{id: string, date: string, channel: string, content_type: string, focus: string}>,
      *     brand: string,
      *     audience: array{main_timezone: string, locations: list<array<string, mixed>>},
      *     pillars: list<string>,
      *     channels: list<array{key: string, platform: string, name: string, posts_per_week: int|null, content_types: list<string>, posts_to_plan: int, free_days: list<string>}>,
-     *     events: list<array{key: string, name: string, category: string, starts_on: string, ends_on: string, confirmed: bool}>,
+     *     events: list<array{key: string, name: string, category: string, starts_on: string, ends_on: string, confirmed: bool, countries: list<string>}>,
      *     already_planned: list<array{title: string, date: string, channel: string|null, pillar: string}>,
      *     past_posts?: list<array<string, mixed>>,
      *     old_calendar?: list<array<string, mixed>>,
@@ -75,8 +78,9 @@ final class PlannerContext
         $open = $checks->openSlots();
         $channels = PlanOptions::channels($workspace);
         $cadence = PlanOptions::cadence($profile, $channels);
-        // Events up to EVENT_LEAD_DAYS after the range too: their posts may go out in it.
-        $events = PlanOptions::events($workspace, $options->from, $options->to->addDays(GeneratePlanSuggestions::EVENT_LEAD_DAYS), $options->eventCountries($profile));
+        // Events up to EVENT_LEAD_DAYS after the range too: their posts may go out in it. One per holiday, as confirmed.
+        $events = PlanOptions::events($workspace, $options->from, $options->to->addDays(GeneratePlanSuggestions::EVENT_LEAD_DAYS), $options->eventCountries($profile))
+            ->map(fn (EventGroup $event): EventGroup => $event->asPlanned());
         $pillars = PlanOptions::pillars($profile);
         $mainZone = Audience::mainZone($profile, $fallbackZone);
 
@@ -89,8 +93,13 @@ final class PlannerContext
                 ->map(fn ($day): string => $day->format('Y-m-d D'))
                 ->values()
                 ->all(),
-            'goals' => filled($plan->goals) ? trim((string) $plan->goals) : null,
-            'brand' => BrandKnowledge::forPrompt($workspace, self::focus($plan, $pillars, $events, $channels)),
+            // The team's strategy for the plan ("Strategy for this plan"), followed in every week.
+            'strategy' => filled($plan->goals) ? trim((string) $plan->goals) : null,
+            // Weekdays the team wants nothing on; free_days already leave them out.
+            'days_off' => $checks->daysOffForPrompt(),
+            // The posts the team requires in these days, each to cover with one item that names it.
+            'must_haves' => $checks->mustHavesForPrompt(),
+            'brand' => BrandKnowledge::forPrompt($workspace, self::focus($plan, $pillars, $events, $channels, array_column($checks->mustHavesForPrompt(), 'focus'))),
             'audience' => Audience::forPlanner($profile, $mainZone),
             'pillars' => $pillars,
             'channels' => $channels->map(fn (SocialAccount $channel): array => [
@@ -103,13 +112,15 @@ final class PlannerContext
                 'posts_to_plan' => (int) data_get($open, "{$channel->id}.posts", 0),
                 'free_days' => data_get($open, "{$channel->id}.days", []),
             ])->values()->all(),
-            'events' => $events->map(fn (CalendarEvent $event): array => [
-                'key' => $event->key,
-                'name' => $event->name,
-                'category' => $event->category->value,
-                'starts_on' => $event->starts_on->toDateString(),
-                'ends_on' => $event->ends_on->toDateString(),
-                'confirmed' => $event->isVerified(),
+            'events' => $events->map(fn (EventGroup $event): array => [
+                'key' => $event->key(),
+                'name' => $event->name(),
+                'category' => $event->category()->value,
+                'starts_on' => $event->startsOn()->toDateString(),
+                'ends_on' => $event->endsOn()->toDateString(),
+                'confirmed' => $event->isConfirmed(),
+                // Only the countries a person confirmed the date for.
+                'countries' => $event->confirmedCountries(),
             ])->values()->all(),
             // Everything this draft keeps: planned items and the suggestions it won't replace.
             'already_planned' => $plan->items()
@@ -133,19 +144,22 @@ final class PlannerContext
     }
 
     /**
-     * What the month is about, for picking brand knowledge: the team's goals,
-     * the pillars, the confirmed events and the channels' networks.
+     * What the month is about, for picking brand knowledge: the team's
+     * strategy and must-haves, the pillars, the confirmed events and the
+     * channels' networks.
      *
      * @param  list<string>  $pillars
-     * @param  Collection<int, CalendarEvent>  $events
+     * @param  Collection<int, EventGroup>  $events
      * @param  Collection<int, SocialAccount>  $channels
+     * @param  list<string>  $mustHaves  what the days' must-haves are about
      */
-    public static function focus(ContentPlan $plan, array $pillars, Collection $events, Collection $channels): string
+    public static function focus(ContentPlan $plan, array $pillars, Collection $events, Collection $channels, array $mustHaves = []): string
     {
         return collect([
             trim((string) $plan->goals),
+            implode("\n", $mustHaves),
             implode(', ', $pillars),
-            $events->filter(fn (CalendarEvent $event): bool => $event->isVerified())->pluck('name')->implode(', '),
+            $events->filter(fn (EventGroup $event): bool => $event->isConfirmed())->map(fn (EventGroup $event): string => $event->name())->implode(', '),
             $channels->map(fn (SocialAccount $channel): string => $channel->platform->label())->unique()->implode(', '),
         ])->filter()->implode("\n");
     }

@@ -9,6 +9,7 @@ import { toast } from 'vue-sonner';
 import ConfirmDeleteModal from '@/components/ConfirmDeleteModal.vue';
 import { channelLabel } from '@/components/socialhq/channelLabel';
 import { localizedDay } from '@/components/socialhq/localizedDay';
+import MustHaveBadge from '@/components/socialhq/plan/MustHaveBadge.vue';
 import {
     offerToMovePosts,
     toastFirstError,
@@ -203,6 +204,15 @@ const pillarOptions = computed(() =>
 );
 
 const isNew = computed(() => editingId.value === null);
+
+/**
+ * An event's option: the item's own row when it already links to one of the
+ * event's countries, so saving keeps the link it has.
+ */
+const eventOptionValue = (event: PlanEvent): string =>
+    props.item?.event_id && event.ids.includes(props.item.event_id)
+        ? String(props.item.event_id)
+        : String(event.id);
 
 const fill = (): void => {
     form.clearErrors();
@@ -527,6 +537,10 @@ const ownerChoices = computed(() =>
                         >
                             {{ $t(`socialhq_plan.item_status.${item.status}`) }}
                         </Badge>
+                        <MustHaveBadge
+                            v-if="item?.must_have"
+                            data-testid="plan-item-sheet-must-have"
+                        />
                     </div>
                     <SheetDescription>
                         {{
@@ -839,7 +853,7 @@ const ownerChoices = computed(() =>
                                     <NativeSelectOption
                                         v-for="event in events"
                                         :key="event.id"
-                                        :value="String(event.id)"
+                                        :value="eventOptionValue(event)"
                                     >
                                         {{
                                             event.confirmed

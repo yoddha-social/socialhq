@@ -230,7 +230,9 @@ test('the planner context holds the month, brand, channels, events, planned item
         ->and($context['today'])->toBe($today->toDateString())
         ->and($context['days'])->toHaveCount($this->month->daysInMonth)
         ->and($context['days'][0])->toBe($this->month->format('Y-m-d D'))
-        ->and($context['goals'])->toBe('More reels.')
+        ->and($context['strategy'])->toBe('More reels.')
+        ->and($context['days_off'])->toBe([])
+        ->and($context['must_haves'])->toBe([])
         ->and($context['brand'])->toContain('A Kathmandu momo chain.')
         ->and($context['pillars'])->toBe(['Menu', 'Team'])
         ->and($context['channels'])->toHaveCount(2)
@@ -241,7 +243,7 @@ test('the planner context holds the month, brand, channels, events, planned item
         ->and($context['channels'][1]['posts_to_plan'])->toBeBetween(8, 10)
         ->and($context['channels'][0]['content_types'])->toContain(ContentType::InstagramReel->value)
         ->and($context['channels'][1]['posts_per_week'])->toBeNull()
-        ->and($context['events'])->toBe([['key' => 'tihar', 'name' => $context['events'][0]['name'], 'category' => 'festival', 'starts_on' => ($this->day)(20), 'ends_on' => ($this->day)(21), 'confirmed' => false]])
+        ->and($context['events'])->toBe([['key' => 'tihar', 'name' => $context['events'][0]['name'], 'category' => 'festival', 'starts_on' => ($this->day)(20), 'ends_on' => ($this->day)(21), 'confirmed' => false, 'countries' => []]])
         ->and(collect($context['already_planned'])->map(fn (array $item): array => Arr::only($item, ['title', 'date', 'channel']))->all())->toBe([['title' => 'Already planned', 'date' => ($this->day)(1), 'channel' => $this->instagram->id]])
         ->and($context['already_planned'][0])->toHaveKey('pillar')
         ->and($context['past_posts'])->toHaveCount(PlannerContext::PAST_POSTS)
@@ -569,7 +571,7 @@ test('the planner schema lists every key as required, as strict providers want',
     $schema = (new ContentPlanner(Locale::DEFAULT))->schema(new JsonSchemaTypeFactory);
     $item = data_get($schema['items']->toArray(), 'items');
 
-    expect($item['required'])->toEqualCanonicalizing(['date', 'channel', 'content_type', 'creative', 'title', 'pillar', 'objective', 'angle', 'event_key', 'suggested_time']);
+    expect($item['required'])->toEqualCanonicalizing(['date', 'channel', 'content_type', 'creative', 'title', 'pillar', 'objective', 'angle', 'event_key', 'suggested_time', 'must_have']);
 });
 
 test('an answer without items is logged with who answered and how it stopped', function () {

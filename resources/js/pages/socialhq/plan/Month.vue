@@ -129,7 +129,9 @@ const lookups = computed<PlanLookups>(() => ({
         props.planChannels.map((channel) => [channel.id, channel]),
     ),
     owners: Object.fromEntries(props.owners.map((owner) => [owner.id, owner])),
-    events: Object.fromEntries(props.events.map((event) => [event.id, event])),
+    events: Object.fromEntries(
+        props.events.flatMap((event) => event.ids.map((id) => [id, event])),
+    ),
     pillars: props.pillars,
 }));
 
@@ -739,12 +741,13 @@ const openBrandSettings = (): void => {
         :month="month"
         :month-label="monthLabel"
         :today="today"
-        :goals="plan?.goals ?? null"
         :has-suggestions="suggestions.length > 0"
         :hourly-limit="ai.hourlyLimit"
         :defaults="generateDefaults"
         :audience="audience"
         :unconfirmed-events="events.filter((event) => !event.confirmed).length"
+        :channels="planChannels"
+        :cadence="cadence"
     />
 
     <PlanBrandSettingsDialog

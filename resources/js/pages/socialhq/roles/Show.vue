@@ -38,6 +38,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { useRoleApiKeys } from '@/composables/members/useRoleApiKeys';
 import SettingsLayout from '@/layouts/SettingsLayout.vue';
 import {
     duplicate as duplicateRole,
@@ -100,6 +101,18 @@ const changedFromDefault = computed(
         !sameSet(permissions.value, role.value.defaults),
 );
 const summary = computed(() => roleSummary(permissions.value));
+
+// Social HQ (roles audit R-19): switching off "Manage API keys" pauses its people's keys; say how many.
+const switchingOffApiKeys = computed(
+    () =>
+        editable.value &&
+        role.value.permissions.includes('api_keys.manage') &&
+        !permissions.value.includes('api_keys.manage'),
+);
+const pausedApiKeys = useRoleApiKeys(
+    () => role.value.id,
+    () => switchingOffApiKeys.value,
+);
 
 const has = (key: WorkspacePermission): boolean =>
     permissions.value.includes(key);
@@ -526,6 +539,19 @@ const needsText = (item: CatalogPermission): string =>
                 <div
                     class="pointer-events-auto flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-2.5 shadow-lg"
                 >
+                    <p
+                        v-if="switchingOffApiKeys && pausedApiKeys > 0"
+                        class="w-full max-w-md text-[13px] text-amber-800 dark:text-amber-300"
+                        data-testid="role-save-api-keys"
+                    >
+                        {{
+                            $tChoice(
+                                'socialhq_members.api_keys.role_paused',
+                                pausedApiKeys,
+                                { count: String(pausedApiKeys) },
+                            )
+                        }}
+                    </p>
                     <span class="text-[13px] text-muted-foreground">{{
                         $tChoice(
                             'socialhq_roles.editor.unsaved',
@@ -559,6 +585,7 @@ const needsText = (item: CatalogPermission): string =>
                 v-model:open="deleteOpen"
                 :role="role"
                 :roles="roles"
+                :catalog="catalog"
             />
         </RolesPageShell>
     </SettingsLayout>

@@ -11,6 +11,9 @@ import {
     IconPlugConnected,
     IconPlugConnectedX,
     IconThumbUp,
+    IconUserCog,
+    IconUserMinus,
+    IconUserPlus,
 } from '@tabler/icons-vue';
 import { computed, type Component } from 'vue';
 
@@ -40,6 +43,9 @@ const ICONS: Record<string, Component> = {
     post_approved: IconThumbUp,
     post_rejected: IconArrowBackUp,
     channel_connected: IconPlugConnected,
+    role_changed: IconUserCog,
+    workspace_added: IconUserPlus,
+    workspace_removed: IconUserMinus,
 };
 
 const TONES: Record<NoticeTone, string> = {

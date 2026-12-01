@@ -18,9 +18,54 @@ export interface WorkspaceMember extends MemberAccess {
     manageable?: boolean;
 }
 
-export interface WorkspaceInvitation extends MemberAccess {
-    id: string;
+/**
+ * A pending invite on Settings › Members. Social HQ (roles audit R-1): never
+ * the link's secret; an invite joining with access above the viewer's comes
+ * without its id and shows no action.
+ */
+export interface WorkspaceInvitation {
+    id: string | null;
     email: string;
     /** Social HQ: the role the invite joins with. */
     role?: WorkspaceRoleSummary | null;
+    invited_by?: string | null;
+    /** When the link stops working (ISO); null for an invite from before expiry. */
+    expires_at?: string | null;
+    expired?: boolean;
+    /** Whether the viewer may change, resend or cancel it. */
+    manageable?: boolean;
+}
+
+/** Social HQ: a person of the company not in this workspace yet ("Add from your team"). */
+export interface Teammate {
+    id: string;
+    name: string;
+    email: string;
+    photo_url: string | null;
+}
+
+/** Social HQ: the work one person holds in one workspace (App\SocialHq\Members\MemberWork). */
+export interface MemberWork {
+    owned_items: number;
+    assigned_briefs: number;
+    requested_posts: number;
+    approvals: number;
+    api_keys: number;
+    other_workspaces: number;
+    items: { id: number; title: string; scheduled_on: string; url: string }[];
+    briefs: { id: number; title: string; url: string }[];
+    plan_url: string;
+    board_url: string;
+}
+
+/** Social HQ: the owner's one-time list of the roles the upgrade gave (App\SocialHq\Members\UpgradeRoles). */
+export interface UpgradeRolesReview {
+    total: number;
+    entries: {
+        name: string;
+        email: string | null;
+        invite: boolean;
+        role: string | null;
+        workspace: string | null;
+    }[];
 }

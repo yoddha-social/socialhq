@@ -81,6 +81,27 @@ const workspacesError = computed((): string | undefined => {
     );
 });
 
+// Social HQ (roles audit R-18, UX-18): the picked workspaces where this person
+// can't give the picked role, named, and "Let in" waits for a workspace.
+const blockingWorkspaces = computed((): string => {
+    const role = props.roles.find((candidate) => candidate.id === form.role_id);
+
+    if (!role) {
+        return '';
+    }
+
+    const places = role.assignable_in ?? [];
+
+    return props.workspaces
+        .filter(
+            (workspace) =>
+                form.workspaces.includes(workspace.id) &&
+                !places.includes(workspace.id),
+        )
+        .map((workspace) => workspace.name)
+        .join(', ');
+});
+
 const personLabel = (request: AccessRequestRow): string =>
     request.name || request.email;
 
@@ -324,7 +345,16 @@ const submitDecline = (): void => {
                         data-testid="socialhq-access-role-unavailable"
                     >
                         {{
-                            $t('socialhq_roles.access_requests.not_everywhere')
+                            blockingWorkspaces
+                                ? $t(
+                                      'socialhq_members.access_requests.blocked_in',
+                                      {
+                                          workspaces: blockingWorkspaces,
+                                      },
+                                  )
+                                : $t(
+                                      'socialhq_roles.access_requests.not_everywhere',
+                                  )
                         }}
                     </p>
                     <p
@@ -336,6 +366,14 @@ const submitDecline = (): void => {
                     </p>
                 </div>
 
+                <p
+                    v-if="form.workspaces.length === 0"
+                    class="text-[13px] text-muted-foreground"
+                    data-testid="socialhq-access-pick-workspace"
+                >
+                    {{ $t('socialhq_members.access_requests.pick_workspace') }}
+                </p>
+
                 <DialogFooter>
                     <Button type="button" variant="ghost" @click="closeApprove">
                         {{ $t('socialhq.signup.requests.cancel') }}
@@ -343,6 +381,7 @@ const submitDecline = (): void => {
                     <Button
                         type="submit"
                         :loading="form.processing"
+                        :disabled="form.workspaces.length === 0"
                         data-testid="socialhq-access-approve-submit"
                     >
                         {{ $t('socialhq.signup.requests.confirm_approve') }}

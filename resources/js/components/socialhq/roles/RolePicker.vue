@@ -41,9 +41,11 @@ const pick = (role: CompanyRole, event: Event): void => {
 <template>
     <DropdownMenu>
         <DropdownMenuTrigger as-child>
+            <!-- Social HQ (roles audit R-21, UX-14): one width for every role, the full name on hover. -->
             <Button
                 variant="outline"
-                class="h-9 min-w-[150px] justify-between gap-2 px-3 text-[13px] font-medium"
+                class="h-9 w-full min-w-0 justify-between gap-2 px-3 text-[13px] font-medium sm:w-[184px]"
+                :title="label"
                 :aria-label="
                     $t('socialhq_roles.members.menu.label', {
                         name: memberName,

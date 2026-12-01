@@ -62,6 +62,7 @@ return [
     'api_keys' => [
         'paused' => '{1} Their API key for :workspace stops working while their role can’t manage API keys. It works again if the role gets that back.|[0,*] Their :count API keys for :workspace stop working while their role can’t manage API keys. They work again if the role gets that back.',
         'resumed' => '{1} Their API key for :workspace works again.|[0,*] Their :count API keys for :workspace work again.',
+        'removed' => '{1} Their API key for :workspace stops working for good.|[0,*] Their :count API keys for :workspace stop working for good.',
         'role_paused' => '{1} 1 API key stops working while this role can’t manage API keys. It works again if you switch it back on.|[0,*] :count API keys stop working while this role can’t manage API keys. They work again if you switch it back on.',
     ],
     'remove' => [

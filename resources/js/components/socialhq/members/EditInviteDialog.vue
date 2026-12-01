@@ -62,7 +62,7 @@ watch(open, (isOpen) => {
                 </DialogDescription>
             </DialogHeader>
             <Form
-                v-if="invitation"
+                v-if="invitation && invitation.id"
                 v-bind="updateInvite.form(invitation.id)"
                 class="space-y-4"
                 v-slot="{ errors, processing }"

@@ -12,8 +12,16 @@ import { type MemberAccess } from '@/types/members';
 
 const props = defineProps<{
     expired: boolean;
+    /**
+     * Social HQ (roles audit R-1): what the link opens. `expired` is past its
+     * 14 days, `gone` its workspace was deleted, `unknown` opens nothing.
+     */
+    state?: 'open' | 'expired' | 'gone' | 'unknown';
+    inviter?: string | null;
+    workspaceName?: string;
     invite: {
-        id: string;
+        /** The link's secret, already in the address; never the invite's id. */
+        token: string;
         email: string;
         access: MemberAccess;
         /** Social HQ: the role the invite joins with (null before roles). */
@@ -27,6 +35,10 @@ const props = defineProps<{
 }>();
 
 const page = usePage<SharedData>();
+
+/** How long an invite link works (App\Models\Invite::LIFETIME_DAYS). */
+const INVITE_DAYS = 14;
+
 const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
 // The role is admin or member; whether a member's posts need approval is its own row.
 const roleKey = computed(() =>
@@ -39,20 +51,59 @@ const publishingKey = computed(() =>
         ? 'settings.members.access.needs_approval'
         : 'settings.members.access.publishes_directly',
 );
+
+// Keys, resolved with $t in the template (.ai/rules/js.md).
+const closedTitleKey = computed((): string => {
+    if (props.state === 'expired') {
+        return 'socialhq_members.invites.link.expired_title';
+    }
+
+    if (props.state === 'unknown') {
+        return 'socialhq_members.invites.link.unknown_title';
+    }
+
+    return 'auth.accept_invite.expired_title';
+});
+
+const closedDescription = computed(
+    (): { key: string; replace: Record<string, string> } => {
+        if (props.state === 'expired') {
+            const replace = {
+                workspace: props.workspaceName ?? '',
+                days: String(INVITE_DAYS),
+            };
+
+            return props.inviter
+                ? {
+                      key: 'socialhq_members.invites.link.expired_description',
+                      replace: { ...replace, name: props.inviter },
+                  }
+                : {
+                      key: 'socialhq_members.invites.link.expired_description_anonymous',
+                      replace,
+                  };
+        }
+
+        if (props.state === 'unknown') {
+            return {
+                key: 'socialhq_members.invites.link.unknown_description',
+                replace: {},
+            };
+        }
+
+        return { key: 'auth.accept_invite.expired_description', replace: {} };
+    },
+);
 </script>
 
 <template>
     <Head :title="$t('auth.accept_invite.page_title')" />
 
     <AuthLayout
-        :title="
-            expired
-                ? $t('auth.accept_invite.expired_title')
-                : $t('auth.accept_invite.title')
-        "
+        :title="expired ? $t(closedTitleKey) : $t('auth.accept_invite.title')"
         :description="
             expired
-                ? $t('auth.accept_invite.expired_description')
+                ? $t(closedDescription.key, closedDescription.replace)
                 : $t('auth.accept_invite.description', {
                       workspace: invite?.workspace.name ?? '',
                   })
@@ -113,12 +164,12 @@ const publishingKey = computed(() =>
                         {{ $t('settings.members.flash.other_account') }}
                     </p>
                     <Button v-else as-child class="w-full">
-                        <Link :href="accept.url(invite.id)" method="post">
+                        <Link :href="accept.url(invite.token)" method="post">
                             {{ $t('auth.accept_invite.accept') }}
                         </Link>
                     </Button>
                     <Button as-child variant="outline" class="w-full bg-card">
-                        <Link :href="decline.url(invite.id)" method="post">
+                        <Link :href="decline.url(invite.token)" method="post">
                             {{ $t('auth.accept_invite.decline') }}
                         </Link>
                     </Button>
@@ -133,7 +184,7 @@ const publishingKey = computed(() =>
                             :href="
                                 login({
                                     query: {
-                                        invite: invite.id,
+                                        invite: invite.token,
                                         email: invite.email,
                                     },
                                 })
@@ -147,7 +198,7 @@ const publishingKey = computed(() =>
                             :href="
                                 register({
                                     query: {
-                                        invite: invite.id,
+                                        invite: invite.token,
                                         email: invite.email,
                                     },
                                 })

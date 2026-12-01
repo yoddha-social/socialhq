@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import { IconAlertTriangle, IconMinus, IconPlus } from '@tabler/icons-vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import InputError from '@/components/InputError.vue';
+import MemberWorkSummary from '@/components/socialhq/members/MemberWorkSummary.vue';
 import {
     type CatalogGroup,
     type CompanyRole,
@@ -19,6 +20,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useMemberWork } from '@/composables/members/useMemberWork';
 import { update as updateMember } from '@/routes/app/members';
 import type { WorkspacePermission } from '@/types';
 
@@ -51,6 +53,29 @@ const losesPublishing = computed(() =>
 );
 const losesApiKeys = computed(() =>
     diff.value.losses.includes('api_keys.manage'),
+);
+const gainsApiKeys = computed(() =>
+    diff.value.gains.includes('api_keys.manage'),
+);
+
+// Social HQ (roles audit R-17, R-19): the work they hold here, and their API
+// keys, which pause while the role can't manage API keys.
+const {
+    work,
+    loading: workLoading,
+    failed: workFailed,
+    load: loadWork,
+} = useMemberWork();
+const apiKeys = computed(() => work.value?.api_keys ?? 0);
+
+watch(
+    () => [open.value, props.member?.id] as const,
+    ([isOpen, memberId]) => {
+        if (isOpen && memberId) {
+            void loadWork(memberId);
+        }
+    },
+    { immediate: true },
 );
 const firstName = computed(
     () => props.member?.name.split(' ')[0] ?? props.member?.name ?? '',
@@ -168,12 +193,44 @@ const confirmChange = (): void => {
                     {{ $t('socialhq_roles.change.approval_warning') }}
                 </p>
                 <p
-                    v-if="losesApiKeys"
+                    v-if="losesApiKeys && apiKeys > 0"
+                    class="flex gap-2 rounded-lg bg-amber-50 p-3 text-[13px] text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                    data-testid="change-role-api-keys"
+                >
+                    <IconAlertTriangle class="mt-0.5 size-4 shrink-0" />
+                    {{
+                        $tChoice('socialhq_members.api_keys.paused', apiKeys, {
+                            count: String(apiKeys),
+                            workspace: workspaceName,
+                        })
+                    }}
+                </p>
+                <p
+                    v-else-if="losesApiKeys && workFailed"
                     class="text-[12.5px] text-muted-foreground"
                     data-testid="change-role-api-keys"
                 >
                     {{ $t('socialhq_roles.change.api_keys') }}
                 </p>
+                <p
+                    v-else-if="gainsApiKeys && apiKeys > 0"
+                    class="text-[12.5px] text-muted-foreground"
+                    data-testid="change-role-api-keys-resumed"
+                >
+                    {{
+                        $tChoice('socialhq_members.api_keys.resumed', apiKeys, {
+                            count: String(apiKeys),
+                            workspace: workspaceName,
+                        })
+                    }}
+                </p>
+
+                <MemberWorkSummary
+                    :work="work"
+                    :loading="workLoading"
+                    :failed="workFailed"
+                    :workspace-name="workspaceName"
+                />
                 <InputError :message="error ?? undefined" />
             </div>
 

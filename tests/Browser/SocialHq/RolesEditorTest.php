@@ -8,6 +8,7 @@ use App\SocialHq\Access\BuiltInRole;
 use App\SocialHq\Access\Permission;
 use App\SocialHq\Access\Role;
 use App\SocialHq\Access\Roles;
+use App\SocialHq\Access\WorkspaceAccess;
 
 /**
  * @return array{0: User, 1: Workspace}
@@ -86,4 +87,39 @@ test('a custom role is created from another and opened', function () {
 
     expect(Role::query()->where('name', 'Video producer')->sole()->grantedPermissions())
         ->toBe(BuiltInRole::Designer->defaultPermissions());
+});
+
+test('deleting a role in use picks the new role from the cards, shows the change and counts each person once (R-17)', function () {
+    [$owner, $workspace] = rolesEditorOwner();
+    $otherBrand = Workspace::factory()->create(['user_id' => $owner->id, 'account_id' => $owner->account_id]);
+    $custom = Role::factory()->withPermissions([Permission::PostsCreate, Permission::PlanCopy, Permission::Comment, Permission::ApiKeysManage])
+        ->create(['account_id' => $owner->account_id, 'name' => 'Calendar manager']);
+    $nisha = workspaceMember($workspace, 'approval', ['name' => 'Nisha Thapa']);
+    Roles::assign($workspace, $nisha->id, $custom);
+    $otherBrand->members()->attach($nisha->id, Roles::membershipColumns($custom));
+    passportToken($nisha, $workspace);
+    $viewer = Roles::builtIn($owner->account_id, BuiltInRole::Viewer);
+    $this->actingAs($owner);
+
+    $page = visit(route('socialhq.roles.show', $custom));
+    waitFor($page, '@role-delete');
+    $page->click('@role-delete');
+    waitFor($page, '@delete-role-dialog');
+    waitFor($page, '@delete-role-diff');
+
+    // One person in two workspaces.
+    $page->assertSeeIn('@delete-role-description', '1 person has this role')
+        ->assertSeeIn('@delete-role-description', 'in 2 workspaces')
+        ->click('@role-choice-viewer');
+    waitForState($page, '@role-choice-viewer', "element.getAttribute('aria-checked') === 'true'");
+    waitFor($page, '@delete-role-api-keys');
+    $page->assertSeeIn('@delete-role-losses', 'Write posts')
+        ->assertSeeIn('@delete-role-api-keys', '1 API key')
+        ->click('@delete-role-submit');
+
+    waitForDatabase($page, fn (): bool => ! Role::query()->whereKey($custom->id)->exists());
+
+    expect(WorkspaceAccess::of($nisha->fresh(), $workspace)->role?->id)->toBe($viewer->id)
+        ->and(WorkspaceAccess::of($nisha->fresh(), $otherBrand)->role?->id)->toBe($viewer->id);
+    $page->assertNoJavaScriptErrors();
 });

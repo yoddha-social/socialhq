@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Form, Link, useHttp } from '@inertiajs/vue3';
-import { IconCircleCheck } from '@tabler/icons-vue';
+import { Form, useHttp, usePage } from '@inertiajs/vue3';
+import { IconCircleCheck, IconExternalLink } from '@tabler/icons-vue';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 
 import InputError from '@/components/InputError.vue';
@@ -31,6 +31,12 @@ import {
 const props = defineProps<{ roles?: CompanyRole[] }>();
 
 const open = defineModel<boolean>('open', { default: false });
+
+// Social HQ (roles audit R-18, UX-13): the dialog names the workspace the person joins.
+const page = usePage();
+const workspaceName = computed(
+    () => page.props.auth.currentWorkspace?.name ?? '',
+);
 
 const loadedRoles = ref<CompanyRole[] | null>(null);
 const loadFailed = ref(false);
@@ -111,11 +117,17 @@ const inviteAnother = async (): Promise<void> => {
     <Dialog v-model:open="open">
         <DialogContent class="sm:max-w-lg" data-testid="invite-member-dialog">
             <DialogHeader>
-                <DialogTitle>{{
-                    $t('settings.members.invite.title')
+                <DialogTitle data-testid="invite-member-title">{{
+                    $t('socialhq_members.invite.title', {
+                        workspace: workspaceName,
+                    })
                 }}</DialogTitle>
                 <DialogDescription>
-                    {{ $t('settings.members.invite.description') }}
+                    {{
+                        $t('socialhq_members.invite.description', {
+                            workspace: workspaceName,
+                        })
+                    }}
                 </DialogDescription>
             </DialogHeader>
             <div v-if="sentTo !== null" class="grid gap-4">
@@ -212,13 +224,21 @@ const inviteAnother = async (): Promise<void> => {
                 </div>
 
                 <DialogFooter class="items-center sm:justify-between">
-                    <Link
-                        :href="compareRoles()"
-                        class="text-[12.5px] font-medium text-primary-text hover:underline"
+                    <!-- A new tab, so the email and role picked here stay (UX-13). -->
+                    <a
+                        :href="compareRoles.url()"
+                        target="_blank"
+                        rel="noopener"
+                        class="inline-flex items-center gap-1 text-[12.5px] font-medium text-primary-text hover:underline"
+                        :title="$t('socialhq_members.invite.compare_hint')"
                         data-testid="invite-compare-roles"
                     >
-                        {{ $t('socialhq_roles.invite.compare') }}
-                    </Link>
+                        {{ $t('socialhq_members.invite.compare') }}
+                        <IconExternalLink class="size-3.5" aria-hidden="true" />
+                        <span class="sr-only">{{
+                            $t('socialhq_members.invite.compare_hint')
+                        }}</span>
+                    </a>
                     <span class="flex gap-2">
                         <Button
                             variant="ghost"
@@ -234,7 +254,7 @@ const inviteAnother = async (): Promise<void> => {
                             :disabled="!roleId"
                             data-testid="invite-member-submit"
                         >
-                            {{ $t('settings.members.invite.submit') }}
+                            {{ $t('socialhq_members.invite.submit') }}
                         </Button>
                     </span>
                 </DialogFooter>

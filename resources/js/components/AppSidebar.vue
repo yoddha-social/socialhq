@@ -82,16 +82,13 @@ const scheduledPostsCount = computed(() =>
 );
 
 const mainNavItems = computed<NavItem[]>(() => [
-    ...(canCreatePost.value
-        ? [
-              {
-                  title: trans('sidebar.create'),
-                  href: ideasIndex.url(),
-                  icon: IconBulb,
-                  activePattern: '/create',
-              },
-          ]
-        : []),
+    // Social HQ (roles audit BE-11): every member reads the ideas board; their role decides what they change.
+    {
+        title: trans('sidebar.create'),
+        href: ideasIndex.url(),
+        icon: IconBulb,
+        activePattern: '/create',
+    },
     {
         title: trans('sidebar.groups.posts'),
         href: postsIndex.url(),

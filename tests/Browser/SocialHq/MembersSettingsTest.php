@@ -129,7 +129,7 @@ test('a teammate from another workspace is added with a role, without an invite 
     waitFor($page, '@add-team-member-button');
     $page->click('@add-team-member-button');
     waitFor($page, '@add-team-member-dialog');
-    $page->assertSeeIn('@add-team-member-dialog', $workspace->name);
+    $page->assertSeeIn('@add-team-member-title', $workspace->name);
     waitForState($page, "@add-team-member-person-{$pat->id}", "element.getAttribute('aria-checked') === 'true'");
     $page->click('@role-choice-manager');
     waitForState($page, '@role-choice-manager', "element.getAttribute('aria-checked') === 'true'");

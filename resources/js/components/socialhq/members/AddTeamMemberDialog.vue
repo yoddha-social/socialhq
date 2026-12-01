@@ -99,7 +99,7 @@ const submit = (): void => {
     <Dialog v-model:open="open">
         <DialogContent class="sm:max-w-lg" data-testid="add-team-member-dialog">
             <DialogHeader>
-                <DialogTitle>{{
+                <DialogTitle data-testid="add-team-member-title">{{
                     $t('socialhq_members.add.title', {
                         workspace: workspaceName,
                     })

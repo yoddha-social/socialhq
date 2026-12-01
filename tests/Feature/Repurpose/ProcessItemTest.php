@@ -688,7 +688,8 @@ test('a retry after its creator lost access makes nothing more and pauses', func
     Bus::fake([PublishPost::class]);
     fakeVideoDownload();
     $item = repurposeWithTwoDestinations();
-    $creator = workspaceMember($item->repurpose->workspace, 'member');
+    // A role that runs repurposes whatever SOCIALHQ_MEMBERS_ALWAYS_REVIEWED says (production rules).
+    $creator = memberWithRole($item->repurpose->workspace, 'manager');
     $item->repurpose->update(['user_id' => $creator->id]);
 
     processItem($item->fresh());

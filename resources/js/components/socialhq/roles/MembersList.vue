@@ -262,7 +262,10 @@ const resend = (invitation: WorkspaceInvitation): void => {
                         class="inline-flex h-9 min-w-0 flex-1 items-center gap-1.5 px-3 text-[13px] font-medium text-muted-foreground sm:w-[184px] sm:flex-none"
                         :data-testid="`member-badge-${member.id}`"
                     >
-                        <IconLock class="size-3.5 shrink-0" aria-hidden="true" />
+                        <IconLock
+                            class="size-3.5 shrink-0"
+                            aria-hidden="true"
+                        />
                         <span class="truncate">{{
                             roleLabelKey(member)
                                 ? $t(roleLabelKey(member) ?? '')

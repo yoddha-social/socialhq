@@ -18,6 +18,7 @@ import type {
     BoardFilters,
 } from '@/components/socialhq/plan/production/types';
 import { useProductionBoard } from '@/components/socialhq/plan/production/useProductionBoard';
+import { whoChangesRoles } from '@/components/socialhq/roles/roles';
 import { Button } from '@/components/ui/button';
 import {
     NativeSelect,
@@ -94,8 +95,17 @@ const applyMove = async (
     const card = board.value.find((item) => item.id === briefId);
 
     // Roles review S1: other moves are creative work, on the viewer's own cards unless they manage the plan.
+    // The reason is the right one (roles audit UX-10): the role, or the card isn't theirs.
     if (!needsApprover(from, to) && card && !mayWorkOn(card)) {
-        toast.error(trans('socialhq_roles.denied.plan.creative'));
+        toast.error(
+            props.abilities.canWorkOnCreatives
+                ? trans('socialhq_roles.denied.plan.creative_not_assigned')
+                : trans('socialhq_roles.denied.plan.creative', {
+                      who: whoChangesRoles(
+                          page.props.auth.account?.owner?.name ?? null,
+                      ),
+                  }),
+        );
 
         return;
     }
@@ -392,8 +402,20 @@ const monthLabel = (month: string): string =>
             class="flex flex-[1_0_auto] flex-col px-4 py-6 md:px-8"
             data-testid="production-board"
         >
+            <!-- Who moves which cards: the approvers note for people who move some, a plain one for people who move none (roles audit UX-3). -->
             <p
-                v-if="!abilities.canApprove && approverNames.length > 0"
+                v-if="
+                    !abilities.canApprove &&
+                    !abilities.canManage &&
+                    !abilities.canWorkOnCreatives
+                "
+                class="mb-4 text-sm text-muted-foreground"
+                data-testid="board-follow-note"
+            >
+                {{ $t('socialhq_production.board.follow_note') }}
+            </p>
+            <p
+                v-else-if="!abilities.canApprove && approverNames.length > 0"
                 class="mb-4 text-sm text-muted-foreground"
                 data-testid="board-approvers-note"
             >
@@ -465,6 +487,7 @@ const monthLabel = (month: string): string =>
                                 "
                                 :dragging="preview?.briefId === row.card.id"
                                 :highlighted="highlight === row.card.id"
+                                :show-stranded="abilities.canManage"
                                 :register="registerCard"
                                 @move="moveWithMenu(row.card, $event)"
                             />

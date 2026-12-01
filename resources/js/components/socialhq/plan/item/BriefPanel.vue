@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Link, router, useForm, useHttp } from '@inertiajs/vue3';
 import {
+    IconAlertTriangle,
+    IconCheck,
+    IconCopy,
     IconExternalLink,
     IconLayoutKanban,
     IconLoader2,
@@ -18,7 +21,6 @@ import type {
     PlanItemPageAbilities,
     PlanPerson,
 } from '@/components/socialhq/plan/item/types';
-import { trackUnsavedWork } from '@/composables/useUnsavedWorkGuard';
 import {
     toastFirstError,
     toastRequestFailed,
@@ -35,6 +37,8 @@ import {
     NativeSelectOption,
 } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
+import { trackUnsavedWork } from '@/composables/useUnsavedWorkGuard';
+import date from '@/date';
 import { production } from '@/routes/socialhq/plan';
 import {
     ai as draftWithAi,
@@ -94,12 +98,52 @@ watch(
     },
 );
 
-const referenceLinks = computed(() =>
-    form.references
+const linksIn = (text: string): string[] =>
+    text
         .split('\n')
         .map((line) => line.trim())
-        .filter((line) => /^https?:\/\/\S+$/i.test(line)),
+        .filter((line) => /^https?:\/\/\S+$/i.test(line));
+
+const referenceLinks = computed(() => linksIn(form.references));
+
+/**
+ * Someone who can't work on this brief reads it as text, empty fields left
+ * out (roles audit UX-4); what they typed before a refusal stays readable
+ * and copyable (UX-24).
+ */
+const readOnly = computed(() => !props.abilities.canEditCreative);
+const trapped = computed(() => readOnly.value && form.isDirty);
+const shown = computed<BriefFields>(() =>
+    trapped.value ? form.data() : fieldsOf(props.brief),
 );
+const shownTexts = computed(() =>
+    (
+        [
+            ['format_notes', 'socialhq_production.brief.format_notes'],
+            ['on_screen_text', 'socialhq_production.brief.on_screen_text'],
+            ['direction', 'socialhq_production.brief.direction'],
+            ['references', 'socialhq_production.brief.references'],
+        ] as const
+    )
+        .map(([field, label]) => ({
+            field,
+            label,
+            text: shown.value[field].trim(),
+        }))
+        .filter((row) => row.text !== ''),
+);
+const copied = ref(false);
+
+const copyTypedText = async (): Promise<void> => {
+    try {
+        await navigator.clipboard.writeText(
+            shownTexts.value.map((row) => row.text).join('\n\n'),
+        );
+        copied.value = true;
+    } catch {
+        toast.error(trans('socialhq.refusals.request_failed'));
+    }
+};
 
 const creating = ref(false);
 
@@ -272,8 +316,15 @@ const replaceWithDraft = (): void => {
             class="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
             data-testid="item-brief-needed"
         >
+            <!-- Someone who can't start it is told who does (roles audit UX-3). -->
             <p class="text-sm text-muted-foreground">
-                {{ $t(`socialhq_production.brief.needed.${briefKind}`) }}
+                {{
+                    abilities.canManage
+                        ? $t(`socialhq_production.brief.needed.${briefKind}`)
+                        : $t(
+                              `socialhq_production.brief.needed_member.${briefKind}`,
+                          )
+                }}
             </p>
             <Button
                 v-if="abilities.canManage"
@@ -285,17 +336,143 @@ const replaceWithDraft = (): void => {
             </Button>
         </div>
 
+        <div
+            v-else-if="readOnly"
+            class="grid gap-5 px-5 pt-4 pb-5"
+            data-testid="item-brief-read"
+        >
+            <div
+                v-if="trapped"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-foreground"
+                role="status"
+                data-testid="item-brief-trapped"
+            >
+                <span class="flex min-w-0 items-start gap-2">
+                    <IconAlertTriangle
+                        class="mt-0.5 size-4 shrink-0 text-warning"
+                        aria-hidden="true"
+                    />
+                    {{ $t('socialhq_production.item.copy.unsaved_refused') }}
+                </span>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="item-brief-copy-text"
+                    @click="copyTypedText"
+                >
+                    <IconCheck v-if="copied" />
+                    <IconCopy v-else />
+                    {{
+                        copied
+                            ? $t('socialhq_production.item.copy.copied')
+                            : $t('socialhq_production.item.copy.copy_text')
+                    }}
+                </Button>
+            </div>
+            <dl class="grid gap-4 sm:grid-cols-3">
+                <div class="grid gap-1">
+                    <dt class="text-xs text-muted-foreground">
+                        {{ $t('socialhq_production.brief.kind') }}
+                    </dt>
+                    <dd class="text-sm font-medium">
+                        {{
+                            $t(`socialhq_production.brief.kinds.${shown.kind}`)
+                        }}
+                    </dd>
+                </div>
+                <div class="grid gap-1">
+                    <dt class="text-xs text-muted-foreground">
+                        {{ $t('socialhq_production.brief.assignee') }}
+                    </dt>
+                    <dd
+                        class="text-sm font-medium"
+                        data-testid="item-brief-read-assignee"
+                    >
+                        {{
+                            brief.assignee?.name ??
+                            $t('socialhq_production.brief.unassigned')
+                        }}
+                    </dd>
+                </div>
+                <div class="grid gap-1">
+                    <dt class="text-xs text-muted-foreground">
+                        {{ $t('socialhq_production.brief.due_on') }}
+                    </dt>
+                    <dd class="text-sm font-medium">
+                        {{
+                            brief.due_on
+                                ? date.formatDateOnly(brief.due_on)
+                                : $t('socialhq_production.brief.no_due')
+                        }}
+                    </dd>
+                </div>
+            </dl>
+            <dl v-if="shownTexts.length" class="grid gap-4">
+                <div
+                    v-for="row in shownTexts"
+                    :key="row.field"
+                    class="grid gap-1.5"
+                >
+                    <dt class="text-sm font-medium">{{ $t(row.label) }}</dt>
+                    <dd
+                        v-if="row.field === 'references'"
+                        class="grid gap-1 text-sm"
+                        data-testid="item-brief-read-references"
+                    >
+                        <template
+                            v-for="(line, index) in row.text.split('\n')"
+                            :key="index"
+                        >
+                            <a
+                                v-if="linksIn(line).length"
+                                :href="line.trim()"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex max-w-full items-center gap-1 text-primary-text hover:underline"
+                            >
+                                <IconExternalLink
+                                    class="size-3.5 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span class="truncate">{{ line.trim() }}</span>
+                            </a>
+                            <span v-else-if="line.trim() !== ''">{{
+                                line
+                            }}</span>
+                        </template>
+                    </dd>
+                    <dd
+                        v-else
+                        class="text-sm leading-relaxed break-words whitespace-pre-line text-foreground"
+                        :data-testid="`item-brief-read-${row.field}`"
+                    >
+                        {{ row.text }}
+                    </dd>
+                </div>
+            </dl>
+            <!-- An empty brief names who fills it in, never asks the reader to (roles audit UX-3). -->
+            <p
+                v-else
+                class="text-sm text-muted-foreground"
+                data-testid="item-brief-read-empty"
+            >
+                {{
+                    brief.assignee
+                        ? $t('socialhq_production.brief.empty_read', {
+                              name: brief.assignee.name,
+                          })
+                        : $t('socialhq_production.brief.empty_read_unassigned')
+                }}
+            </p>
+        </div>
+
         <form
             v-else
             class="grid gap-5 px-5 pt-4 pb-5"
             data-testid="item-brief-form"
             @submit.prevent="save"
         >
-            <fieldset
-                :disabled="!abilities.canEditCreative"
-                class="contents"
-                data-testid="item-brief-fields"
-            >
+            <fieldset class="contents" data-testid="item-brief-fields">
                 <p
                     v-if="aiError"
                     class="text-sm text-destructive-text"
@@ -491,7 +668,7 @@ const replaceWithDraft = (): void => {
                 </div>
             </fieldset>
 
-            <div v-if="abilities.canEditCreative" class="flex justify-end">
+            <div class="flex justify-end">
                 <Button
                     type="submit"
                     :disabled="!form.isDirty"

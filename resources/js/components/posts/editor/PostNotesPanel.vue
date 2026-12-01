@@ -6,6 +6,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 
 import PostNoteItem from '@/components/posts/editor/PostNoteItem.vue';
+import { whoChangesRoles } from '@/components/socialhq/roles/roles';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -64,6 +65,8 @@ const scrollContainer = ref<HTMLDivElement | null>(null);
 const composerInput = ref<{ $el: HTMLTextAreaElement } | null>(null);
 // Social HQ (roles review B2): every member reads notes; writing one is the role's "Comment".
 const { canComment } = useWorkspaceAbilities();
+// Who changes roles, named in the refusal (roles audit UX-23).
+const ownerName = computed(() => page.props.auth.account?.owner?.name ?? null);
 
 /** A refused or failed write says why, instead of dropping the note silently. */
 const reportFailure = async (response: Response): Promise<void> => {
@@ -74,7 +77,9 @@ const reportFailure = async (response: Response): Promise<void> => {
 
     toast.error(
         response.status === 403
-            ? trans('socialhq_roles.denied.plan.comment')
+            ? trans('socialhq_roles.denied.plan.comment', {
+                  who: whoChangesRoles(ownerName.value),
+              })
             : (message ?? trans('socialhq.refusals.request_failed')),
     );
 };
@@ -364,7 +369,13 @@ watch(
             class="shrink-0 text-xs text-muted-foreground"
             data-testid="note-no-comment"
         >
-            {{ $t('socialhq_roles.denied.plan.comment') }}
+            {{
+                $t('socialhq_roles.denied.plan.comment', {
+                    who: ownerName
+                        ? $t('socialhq_roles.denied.who', { owner: ownerName })
+                        : $t('socialhq_roles.denied.who_unnamed'),
+                })
+            }}
         </p>
         <div v-else class="flex shrink-0 items-end gap-3">
             <Avatar

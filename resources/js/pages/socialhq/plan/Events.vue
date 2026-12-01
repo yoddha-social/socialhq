@@ -794,9 +794,14 @@ const confirmDelete = (): void => {
                         </p>
                     </div>
 
+                    <!-- Someone who can't add dates isn't told they haven't (roles audit UX-3). -->
                     <EmptyState
                         v-if="!hasEvents"
-                        :title="$t('socialhq_events.empty.title')"
+                        :title="
+                            abilities.canApprove
+                                ? $t('socialhq_events.empty.title')
+                                : $t('socialhq_events.empty.title_member')
+                        "
                         :description="
                             abilities.canManageSharedEvents
                                 ? $t('socialhq_events.empty.description')

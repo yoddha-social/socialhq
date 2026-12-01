@@ -23,10 +23,10 @@ import type {
     BriefFileRow,
     PlanItemPageAbilities,
 } from '@/components/socialhq/plan/item/types';
-import { trackUnsavedWork } from '@/composables/useUnsavedWorkGuard';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { trackUnsavedWork } from '@/composables/useUnsavedWorkGuard';
 import date from '@/date';
 import { extractErrorMessage } from '@/lib/httpError';
 import { acceptAttribute } from '@/lib/mediaType';
@@ -488,7 +488,18 @@ const downloadUrl = (file: BriefFileRow): string => `${file.url}?download=1`;
             class="px-5 py-4 text-sm text-muted-foreground"
             data-testid="item-creative-empty"
         >
-            {{ $t('socialhq_production.creative.empty') }}
+            <!-- Someone who can't upload is told who does (roles audit UX-3). -->
+            <template v-if="abilities.canEditCreative">{{
+                $t('socialhq_production.creative.empty')
+            }}</template>
+            <template v-else-if="brief.assignee">{{
+                $t('socialhq_production.creative.empty_read', {
+                    name: brief.assignee.name,
+                })
+            }}</template>
+            <template v-else>{{
+                $t('socialhq_production.creative.empty_read_unassigned')
+            }}</template>
         </p>
 
         <ol v-else class="grid gap-5 px-5 py-4">

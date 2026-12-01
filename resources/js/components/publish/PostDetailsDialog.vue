@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useHttp } from '@inertiajs/vue3';
+import { Link, useHttp, usePage } from '@inertiajs/vue3';
 import {
     IconExternalLink,
     IconPencil,
@@ -13,6 +13,7 @@ import { show as showPostGroup } from '@/actions/App/Http/Controllers/App/PostGr
 import ChannelAvatar from '@/components/ChannelAvatar.vue';
 import MediaLightbox from '@/components/media/MediaLightbox.vue';
 import PlatformBrandIcon from '@/components/PlatformBrandIcon.vue';
+import PostNotesPanel from '@/components/posts/editor/PostNotesPanel.vue';
 import ThreadView from '@/components/posts/ThreadView.vue';
 import PostCardLabels from '@/components/publish/PostCardLabels.vue';
 import PostCardMenu from '@/components/publish/PostCardMenu.vue';
@@ -64,6 +65,23 @@ const emit = defineEmits<{
 const open = defineModel<boolean>('open', { required: true });
 
 const { canCreatePost, canPublishDirectly } = useWorkspaceAbilities();
+
+// Social HQ (roles audit UX-21): the post's notes and its plan item in the window too.
+const page = usePage();
+const authUserId = computed(() => String(page.props.auth?.user?.id ?? ''));
+const showNotes = computed(
+    () =>
+        current.value.status !== PostStatus.Publishing &&
+        authUserId.value !== '',
+);
+
+// The window opens on its title, not on the notes box, which would open a
+// phone's keyboard before anyone asked to write.
+const titleElement = ref<{ $el: HTMLElement } | null>(null);
+const focusTitle = (event: Event): void => {
+    event.preventDefault();
+    titleElement.value?.$el.focus();
+};
 
 const http = useHttp<Record<string, never>, PostCard[]>({});
 const group = ref<PostCard[] | null>(null);
@@ -261,6 +279,7 @@ const siblingMoment = (sibling: PostCard): string | null => {
             class="gap-0 p-0 sm:overflow-hidden"
             :class="isGrouped ? 'sm:max-w-4xl' : 'sm:max-w-xl'"
             :data-testid="`post-details-${testKey}`"
+            @open-auto-focus="focusTitle"
         >
             <div
                 class="flex min-h-0 min-w-0 flex-col sm:max-h-[85dvh] sm:flex-row"
@@ -349,7 +368,12 @@ const siblingMoment = (sibling: PostCard): string | null => {
                     :data-testid="`post-details-body-${testKey}`"
                 >
                     <DialogHeader class="pe-8">
-                        <DialogTitle>{{ $t('posts.show.title') }}</DialogTitle>
+                        <DialogTitle
+                            ref="titleElement"
+                            tabindex="-1"
+                            class="outline-none"
+                            >{{ $t('posts.show.title') }}</DialogTitle
+                        >
                         <DialogDescription
                             class="flex flex-wrap items-center gap-2"
                             as="div"
@@ -477,6 +501,19 @@ const siblingMoment = (sibling: PostCard): string | null => {
                         :test-key="`details-${currentKey}`"
                     />
 
+                    <!-- Social HQ: the plan item it was made from (roles audit UX-21). -->
+                    <Link
+                        v-if="current.plan_item"
+                        :href="current.plan_item.url"
+                        class="w-fit text-sm font-medium text-primary-text underline-offset-4 hover:underline"
+                        :data-testid="`post-details-plan-item-${currentKey}`"
+                        >{{
+                            $t('socialhq.post_card.from_plan', {
+                                title: current.plan_item.title,
+                            })
+                        }}</Link
+                    >
+
                     <PostMetricsBand
                         v-if="metricsDetail"
                         :detail="metricsDetail"
@@ -485,6 +522,23 @@ const siblingMoment = (sibling: PostCard): string | null => {
                         :metrics-test-id="`post-details-metrics-${currentKey}`"
                         :insights-test-id="`post-details-insights-${currentKey}`"
                     />
+
+                    <!-- Social HQ: notes, read by everyone, written by roles that comment (roles audit UX-21). -->
+                    <section
+                        v-if="showNotes"
+                        class="flex flex-col gap-2 border-t border-border pt-4"
+                        :data-testid="`post-details-notes-${currentKey}`"
+                    >
+                        <h3 class="text-sm font-medium text-foreground">
+                            {{ $t('notes.title') }}
+                        </h3>
+                        <PostNotesPanel
+                            :key="current.id"
+                            :post-id="current.id"
+                            :current-user-id="authUserId"
+                            :aria-label="$t('notes.title')"
+                        />
+                    </section>
 
                     <DialogFooter
                         class="sm:justify-between"

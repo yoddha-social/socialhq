@@ -593,13 +593,21 @@ const openBrandSettings = (): void => {
                                 })
                             }}
                         </p>
-                        <p class="text-sm text-muted-foreground">
+                        <!-- Someone who can't add items is told who does (roles audit UX-3). -->
+                        <p
+                            class="text-sm text-muted-foreground"
+                            data-testid="plan-empty-body"
+                        >
                             {{
-                                abilities.canGenerate
-                                    ? $t('socialhq_plan.empty.no_plan_body')
-                                    : $t(
-                                          'socialhq_plan.empty.no_plan_body_manual',
+                                !abilities.canManage
+                                    ? $t(
+                                          'socialhq_plan.empty.no_plan_body_member',
                                       )
+                                    : abilities.canGenerate
+                                      ? $t('socialhq_plan.empty.no_plan_body')
+                                      : $t(
+                                            'socialhq_plan.empty.no_plan_body_manual',
+                                        )
                             }}
                         </p>
                     </div>
@@ -633,11 +641,23 @@ const openBrandSettings = (): void => {
                         class="size-4 shrink-0 text-primary-text"
                         aria-hidden="true"
                     />
-                    <p class="min-w-0 flex-1 text-sm text-foreground">
+                    <p
+                        class="min-w-0 flex-1 text-sm text-foreground"
+                        data-testid="plan-suggestions-text"
+                    >
+                        <!-- Only plan managers accept or drop suggestions; everyone else reads who does (roles audit UX-3). -->
                         {{
-                            $t('socialhq_plan.suggestions.open', {
-                                count: String(openSuggestions.length),
-                            })
+                            abilities.canManage
+                                ? $t('socialhq_plan.suggestions.open', {
+                                      count: String(openSuggestions.length),
+                                  })
+                                : $tChoice(
+                                      'socialhq_plan.suggestions.open_member',
+                                      openSuggestions.length,
+                                      {
+                                          count: String(openSuggestions.length),
+                                      },
+                                  )
                         }}
                     </p>
                     <Button

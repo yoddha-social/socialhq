@@ -502,6 +502,90 @@ const askDelete = async (): Promise<void> => {
         await deleteItem(url, { posts: choice })().catch(() => undefined);
     }
 };
+/**
+ * Someone who can't change the item reads it as label and value rows, empty
+ * ones left out, nothing that looks editable (roles audit UX-4).
+ */
+const readRows = computed(() => {
+    const item = props.item;
+
+    if (!item) {
+        return [];
+    }
+
+    const day = days.value.find((option) => option.value === item.scheduled_on);
+    const channel = channelOptions.value.find(
+        (option) => option.value === item.social_account_id,
+    );
+    const event = props.events.find(
+        (option) =>
+            item.event_id !== null && option.ids.includes(item.event_id),
+    );
+    const owner = props.owners.find((person) => person.id === item.owner_id);
+    const time = item.suggested_at
+        ? `${date.formatTimeInTimezone(item.suggested_at, timeZone.value)} · ${placeOfZone(timeZone.value)}`
+        : null;
+
+    // Values are text, or a lang key (`valueKey`) the template translates.
+    const rows: {
+        key: string;
+        label: string;
+        value?: string | null;
+        valueKey?: string;
+    }[] = [
+        {
+            key: 'day',
+            label: 'socialhq_plan.sheet.day',
+            value: day?.label ?? item.scheduled_on,
+        },
+        { key: 'time', label: 'socialhq_plan.sheet.time', value: time },
+        {
+            key: 'channel',
+            label: 'socialhq_plan.sheet.channel',
+            value: channel?.label ?? null,
+        },
+        {
+            key: 'format',
+            label: 'socialhq_plan.sheet.format',
+            value: item.content_type_label,
+        },
+        {
+            key: 'creative',
+            label: 'socialhq_plan.sheet.creative',
+            valueKey: `socialhq_plan.creative.${item.creative}`,
+        },
+        {
+            key: 'pillar',
+            label: 'socialhq_plan.sheet.pillar',
+            value: item.pillar,
+        },
+        {
+            key: 'owner',
+            label: 'socialhq_plan.sheet.owner',
+            value: owner?.name ?? null,
+        },
+        {
+            key: 'event',
+            label: 'socialhq_plan.sheet.event',
+            value: event?.name ?? null,
+        },
+        {
+            key: 'objective',
+            label: 'socialhq_plan.sheet.objective',
+            value: item.objective,
+        },
+        {
+            key: 'angle',
+            label: 'socialhq_plan.sheet.angle',
+            value: item.angle,
+        },
+    ];
+
+    return rows.filter(
+        (row) => row.valueKey !== undefined || (row.value ?? '').trim() !== '',
+    );
+});
+
 // Roles review L9: an item's owner writes its copy, so only people whose role
 // writes copy are offered, plus whoever owns it now.
 const ownerChoices = computed(() =>
@@ -521,11 +605,13 @@ const ownerChoices = computed(() =>
             >
                 <SheetHeader class="border-b border-border px-5 py-4 pe-14">
                     <div class="flex items-center gap-2">
-                        <SheetTitle>
+                        <SheetTitle data-testid="plan-item-sheet-title">
                             {{
                                 isNew
                                     ? $t('socialhq_plan.sheet.add_title')
-                                    : $t('socialhq_plan.sheet.edit_title')
+                                    : canWork
+                                      ? $t('socialhq_plan.sheet.edit_title')
+                                      : $t('socialhq_plan.sheet.details_title')
                             }}
                         </SheetTitle>
                         <Badge
@@ -560,7 +646,48 @@ const ownerChoices = computed(() =>
                     </Link>
                 </SheetHeader>
 
+                <!-- Someone who can't change the item reads it (roles audit UX-4). -->
+                <div
+                    v-if="!canWork && item"
+                    class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4"
+                    data-testid="plan-item-read"
+                >
+                    <h3
+                        class="text-base leading-snug font-medium text-foreground"
+                        data-testid="plan-item-read-title"
+                    >
+                        {{ item.title }}
+                    </h3>
+                    <dl class="grid gap-3">
+                        <div
+                            v-for="row in readRows"
+                            :key="row.key"
+                            class="grid gap-0.5"
+                            :data-testid="`plan-item-read-${row.key}`"
+                        >
+                            <dt class="text-xs text-muted-foreground">
+                                {{ $t(row.label) }}
+                            </dt>
+                            <dd
+                                class="text-sm break-words whitespace-pre-line text-foreground"
+                            >
+                                {{
+                                    row.valueKey ? $t(row.valueKey) : row.value
+                                }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <UnsupportedDetailsNote
+                        v-if="item.unsupported_details.length > 0"
+                        :details="item.unsupported_details"
+                        :title="$t('socialhq_plan.unsupported.title')"
+                        :body="$t('socialhq_plan.unsupported.body')"
+                        data-testid="plan-item-unsupported"
+                    />
+                </div>
+
                 <form
+                    v-else
                     id="plan-item-form"
                     class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4 [&_[data-slot=native-select-wrapper]]:w-full"
                     @submit.prevent="save"

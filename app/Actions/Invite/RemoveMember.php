@@ -12,6 +12,7 @@ use App\Actions\User\StrandedSettlement;
 use App\Models\Account;
 use App\Models\User;
 use App\Models\Workspace;
+use App\SocialHq\Automations\AutomationAccess;
 use Illuminate\Support\Facades\DB;
 
 class RemoveMember
@@ -34,6 +35,8 @@ class RemoveMember
             $workspace->members()->detach($userId);
             RevokeWorkspaceApiKeys::forUserOnWorkspace($userId, $workspace);
             RevokeMcpOAuthGrants::forUserOnWorkspace($userId, $workspace);
+            // Social HQ (roles audit R-20): their repurposes here pause; nobody chose to run them without them.
+            AutomationAccess::afterAccessChange($workspace, $userId);
 
             if (! $user) {
                 return;

@@ -8,6 +8,7 @@ import {
     IconCircleCheck,
     IconHourglass,
     IconMessage,
+    IconPlayerPause,
     IconPlugConnected,
     IconPlugConnectedX,
     IconThumbUp,
@@ -40,6 +41,7 @@ const ICONS: Record<string, Component> = {
     post_approved: IconThumbUp,
     post_rejected: IconArrowBackUp,
     channel_connected: IconPlugConnected,
+    automation_paused: IconPlayerPause,
 };
 
 const TONES: Record<NoticeTone, string> = {

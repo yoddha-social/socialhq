@@ -120,7 +120,7 @@ class RepurposeController extends Controller
     {
         $this->authorize('update', $repurpose);
 
-        ResumeRepurpose::execute($repurpose);
+        ResumeRepurpose::execute($repurpose, $request->user());
 
         return back();
     }

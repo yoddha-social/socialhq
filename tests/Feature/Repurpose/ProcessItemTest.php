@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Dto\MediaItem;
-use App\Enums\Notification\Type;
 use App\Enums\Post\CreatedVia;
 use App\Enums\Post\ScheduleMode;
 use App\Enums\Post\Status as PostStatus;
@@ -316,7 +315,8 @@ test('an interrupted attempt does not leave draft posts behind', function () {
         ->and($posts->every(fn (Post $post) => $post->status === PostStatus::Scheduled))->toBeTrue();
 });
 
-test('it still replicates when the repurpose creator is gone', function () {
+test('it pauses when the repurpose creator is gone', function () {
+    // Social HQ (roles audit R-20): TryPost ran it as the account owner, under rules nobody chose.
     Bus::fake([PublishPost::class]);
     fakeVideoDownload();
 
@@ -325,8 +325,10 @@ test('it still replicates when the repurpose creator is gone', function () {
 
     processItem($item->fresh());
 
-    expect($item->fresh()->status)->toBe(ItemStatus::Published)
-        ->and(Post::where('repurpose_item_id', $item->id)->count())->toBe(2);
+    expect($item->fresh()->status)->toBe(ItemStatus::Pending)
+        ->and(Post::where('repurpose_item_id', $item->id)->count())->toBe(0)
+        ->and($item->repurpose->fresh()->status)->toBe(RepurposeStatus::Paused)
+        ->and($item->repurpose->fresh()->paused_reason)->toBe(PauseReason::CreatorAccess);
 });
 
 test('a retry never destroys posts that are already publishing', function () {
@@ -645,7 +647,9 @@ test('a redelivered job does not replicate an item that was skipped', function (
         ->and($item->fresh()->reason)->toBe(ItemReason::PublishedViaTrypost);
 });
 
-test('repurpose auto-posts of a requester wait for approval', function () {
+test('a repurpose whose creator needs approval pauses instead of posting', function () {
+    // Social HQ (roles audit R-20): a creator whose role can't manage repurposes no longer runs one;
+    // TryPost sent its posts for approval under rules nobody chose.
     Bus::fake([PublishPost::class]);
     fakeVideoDownload();
     $item = repurposeWithTwoDestinations();
@@ -654,67 +658,54 @@ test('repurpose auto-posts of a requester wait for approval', function () {
 
     processItem($item->fresh());
 
-    $posts = Post::where('repurpose_item_id', $item->id)->get();
-
-    expect($posts)->toHaveCount(2)
-        ->and(Post::query()->due()->whereIn('id', $posts->pluck('id'))->count())->toBe(0);
-    $posts->each(fn (Post $post) => expect($post->status)->toBe(PostStatus::PendingApproval)
-        ->and($post->approval_requested_at)->not->toBeNull());
+    expect(Post::where('repurpose_item_id', $item->id)->count())->toBe(0)
+        ->and($item->fresh()->status)->toBe(ItemStatus::Pending)
+        ->and($item->repurpose->fresh()->status)->toBe(RepurposeStatus::Paused)
+        ->and($item->repurpose->fresh()->paused_reason)->toBe(PauseReason::CreatorAccess);
     Bus::assertNotDispatched(PublishPost::class);
 });
 
-test('a requester repurpose run emails each approver once with every post, never the creator', function () {
+test('a repurpose whose creator needs approval asks nobody to approve: it pauses', function () {
+    // Social HQ (roles audit R-20): see "a repurpose whose creator needs approval pauses instead of posting".
     Queue::fake([BootstrapAccountAnalytics::class, CollectAccountDailySnapshot::class, SendNotification::class]);
     Bus::fake([PublishPost::class]);
     fakeVideoDownload();
     $item = repurposeWithTwoDestinations();
     $workspace = $item->repurpose->workspace;
-    $publisher = workspaceMember($workspace, 'member');
+    workspaceMember($workspace, 'member');
     $requester = workspaceMember($workspace, 'approval');
-    workspaceMember($workspace, 'approval');
     $item->repurpose->update(['user_id' => $requester->id]);
-    $ownerId = $workspace->account->owner_id;
+
+    processItem($item->fresh());
+
+    expect(Post::where('repurpose_item_id', $item->id)->count())->toBe(0)
+        ->and($item->repurpose->fresh()->status)->toBe(RepurposeStatus::Paused);
+    Queue::assertNotPushed(SendNotification::class, fn (SendNotification $job): bool => $job->mailable instanceof PostApprovalRequested);
+});
+
+test('a retry after its creator lost access makes nothing more and pauses', function () {
+    // Social HQ (roles audit R-20): TryPost re-sent the approval requests of a requester's run.
+    Bus::fake([PublishPost::class]);
+    fakeVideoDownload();
+    $item = repurposeWithTwoDestinations();
+    $creator = workspaceMember($item->repurpose->workspace, 'member');
+    $item->repurpose->update(['user_id' => $creator->id]);
 
     processItem($item->fresh());
 
     $postIds = Post::where('repurpose_item_id', $item->id)->pluck('id')->sort()->values()->all();
-    $notifications = Queue::pushed(SendNotification::class)
-        ->filter(fn (SendNotification $job): bool => $job->mailable instanceof PostApprovalRequested);
-
-    expect($ownerId)->not->toBeNull()
-        ->and($postIds)->toHaveCount(2)
-        ->and($notifications->map(fn (SendNotification $job): string => "{$job->user->id}:{$job->mailable->postId}")->sort()->values()->all())
-        ->toBe(collect([$ownerId, $publisher->id])->crossJoin($postIds)->map(fn (array $pair): string => implode(':', $pair))->sort()->values()->all());
-
-    $notifications->each(fn (SendNotification $job) => expect($job->type)->toBe(Type::Collaboration)
-        ->and($job->mailable->requester->is($requester))->toBeTrue());
-    expect(Post::whereIn('id', $postIds)->pluck('approval_requested_by')->unique()->values()->all())->toBe([$requester->id]);
-});
-
-test('a retry after the approval request was lost still emails the approvers', function () {
-    Bus::fake([PublishPost::class]);
-    fakeVideoDownload();
-    $item = repurposeWithTwoDestinations();
-    $requester = workspaceMember($item->repurpose->workspace, 'approval');
-    $item->repurpose->update(['user_id' => $requester->id]);
-
-    processItem($item->fresh());
-
-    Queue::fake([SendNotification::class]);
+    $item->repurpose->workspace->members()->detach($creator->id);
     $item->update(['status' => ItemStatus::Processing]);
 
     processItem($item->fresh());
 
-    $postIds = Post::where('repurpose_item_id', $item->id)->pluck('id')->sort()->values()->all();
-
-    expect($item->fresh()->status)->toBe(ItemStatus::Published)
-        ->and($postIds)->toHaveCount(2);
-
-    expect(Queue::pushed(SendNotification::class, fn (SendNotification $job): bool => $job->mailable instanceof PostApprovalRequested)
-        ->map(fn (SendNotification $job): string => $job->mailable->postId)->unique()->sort()->values()->all())->toBe($postIds);
+    expect(Post::where('repurpose_item_id', $item->id)->pluck('id')->sort()->values()->all())->toBe($postIds)
+        ->and($postIds)->toHaveCount(2)
+        ->and($item->repurpose->fresh()->status)->toBe(RepurposeStatus::Paused);
 });
 
 test('a requester repurpose in draft mode sends no approval email', function () {
+    // Social HQ (roles audit R-20): its creator can't manage repurposes, so it pauses before making drafts.
     Queue::fake([BootstrapAccountAnalytics::class, CollectAccountDailySnapshot::class, SendNotification::class]);
     Bus::fake([PublishPost::class]);
     fakeVideoDownload();
@@ -726,8 +717,9 @@ test('a requester repurpose in draft mode sends no approval email', function () 
 
     processItem($item->fresh());
 
-    expect(Post::where('repurpose_item_id', $item->id)->count())->toBe(2);
-    Queue::assertNotPushed(SendNotification::class);
+    expect(Post::where('repurpose_item_id', $item->id)->count())->toBe(0)
+        ->and($item->repurpose->fresh()->status)->toBe(RepurposeStatus::Paused);
+    Queue::assertNotPushed(SendNotification::class, fn (SendNotification $job): bool => $job->mailable instanceof PostApprovalRequested);
 });
 
 test('a stored google business destination is skipped quietly', function () {

@@ -7,6 +7,7 @@ namespace App\Actions\Post;
 use App\Enums\Post\RecurrenceFrequency;
 use App\Enums\Post\Status as PostStatus;
 use App\Models\Post;
+use App\SocialHq\Automations\AutomationAccess;
 use App\Support\Media\MediaCopyBatch;
 use App\Support\PostingSchedule;
 use App\Support\Timezone;
@@ -25,6 +26,12 @@ use Throwable;
  * daylight saving changes. Runs inside the transaction that settles the post, so a
  * retried settlement never creates a second copy; a failed copy leaves the rule
  * on the post for the next settlement.
+ *
+ * Social HQ (roles audit R-20): the series schedules itself only while its author
+ * is a member whose role publishes without approval, or whose series was approved
+ * (AutomationAccess). Otherwise the next copy is saved as a draft at its time, rule
+ * included, and whoever manages members is told: it goes out once someone
+ * schedules it.
  */
 class ScheduleNextOccurrence
 {
@@ -40,9 +47,8 @@ class ScheduleNextOccurrence
         $current = $post->currentOccurrence();
         $targets = filled($post->loadMissing('socialAccount')->socialAccount) ? collect([$post]) : collect();
         $author = $post->user;
-        $user = $author !== null && ($author->ownsAccountOf($post->workspace) || $author->belongsToWorkspace($post->workspace))
-            ? $author
-            : $post->workspace->owner;
+        $paused = AutomationAccess::repeatRefusal($post);
+        $user = $author ?? $post->workspace->owner;
 
         if ($current === null || $targets->isEmpty() || $user === null) {
             $post->update(Post::withoutRecurrence());
@@ -79,13 +85,13 @@ class ScheduleNextOccurrence
         }
 
         try {
-            return MediaCopyBatch::run(function (MediaCopyBatch $batch) use ($post, $plans, $user, $frequency, $interval): Collection {
+            return MediaCopyBatch::run(function (MediaCopyBatch $batch) use ($post, $plans, $user, $frequency, $interval, $paused): Collection {
                 $groupId = (string) Str::uuid7();
-                $occurrences = $plans->map(function (array $plan) use ($post, $user, $batch, $groupId, $frequency, $interval): Post {
+                $occurrences = $plans->map(function (array $plan) use ($post, $user, $batch, $groupId, $frequency, $interval, $paused): Post {
                     $occurrence = CreateChannelPost::execute($post->workspace, $user, [
                         ...DuplicatePost::destination($post),
                         'post_group_id' => $groupId,
-                        'status' => PostStatus::Scheduled->value,
+                        'status' => ($paused === null ? PostStatus::Scheduled : PostStatus::Draft)->value,
                         'scheduled_at' => $plan['next']->utc()->toIso8601String(),
                         'created_via' => $post->created_via,
                     ], $batch);
@@ -97,6 +103,13 @@ class ScheduleNextOccurrence
                             'recurrence_remaining' => $plan['left'],
                             'recurrence_origin_at' => $plan['origin']->utc(),
                         ]);
+                    }
+
+                    if ($paused !== null) {
+                        AutomationAccess::repeatPaused($post, $occurrence, $paused);
+                    } elseif ($post->approved_by !== null) {
+                        // The series' approval goes with it (AutomationAccess::repeatRefusal()).
+                        $occurrence->forceFill(['approved_by' => $post->approved_by, 'approved_at' => $post->approved_at])->save();
                     }
 
                     return $occurrence;

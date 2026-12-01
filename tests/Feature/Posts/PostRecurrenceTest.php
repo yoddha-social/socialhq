@@ -653,11 +653,16 @@ test('occurrences of an approved series are scheduled without approval', functio
         'recurrence_interval' => 1,
         'recurrence_frequency' => RecurrenceFrequency::Day,
         'recurrence_remaining' => 2,
+        // Social HQ (roles audit R-20): an approver approved the series; a series nobody approved
+        // by an author who can't publish directly pauses (AutomationCreatorAccessTest).
+        'approved_by' => $this->user->id,
+        'approved_at' => CarbonImmutable::parse('2026-10-04 12:00', 'UTC'),
     ]);
 
     publishRecurringPost($post);
 
-    expect(nextOccurrence($post)->status)->toBe(PostStatus::Scheduled);
+    expect(nextOccurrence($post)->status)->toBe(PostStatus::Scheduled)
+        ->and(nextOccurrence($post)->approved_by)->toBe($this->user->id);
 });
 
 test('the next occurrence does not inherit the reactions of the published one', function () {
@@ -674,7 +679,8 @@ test('the next occurrence does not inherit the reactions of the published one', 
     expect(nextOccurrence($post)->meta)->toEqual(['visibility' => 'PUBLIC']);
 });
 
-test('an author who left the workspace hands the next occurrence to the workspace owner', function () {
+test('an author who left the workspace pauses the series: the next occurrence waits in drafts', function () {
+    // Social HQ (roles audit R-20): TryPost handed it to the workspace owner, so it went out under rules nobody chose.
     $author = workspaceMember($this->workspace);
     $post = recurringPost($this->channel, $author, [
         'scheduled_at' => now()->subMinute(),
@@ -686,5 +692,7 @@ test('an author who left the workspace hands the next occurrence to the workspac
 
     publishRecurringPost($post);
 
-    expect(nextOccurrence($post)->user_id)->toBe($this->user->id);
+    expect(nextOccurrence($post)->status)->toBe(PostStatus::Draft)
+        ->and(nextOccurrence($post)->user_id)->toBe($author->id)
+        ->and(nextOccurrence($post)->isRecurring())->toBeTrue();
 });

@@ -167,6 +167,9 @@ final class Roles
                 $from = $membership->shq_role_id === null ? null : Role::query()->find($membership->shq_role_id);
                 AccessLog::memberRoleChanged($workspace, $userId, $from, $current);
             }
+
+            // Their automations stop when the new role can't run them (roles audit R-20).
+            AutomationAccess::afterAccessChange($workspace, $userId);
         });
     }
 
@@ -181,6 +184,7 @@ final class Roles
 
         DB::table('user_workspace')->where('shq_role_id', $role->id)->update($columns);
         DB::table('invites')->where('shq_role_id', $role->id)->update($columns);
+        AutomationAccess::afterRoleChange($role);
 
         if ($role->grants(Permission::ApiKeysManage)) {
             return;

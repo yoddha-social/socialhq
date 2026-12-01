@@ -82,7 +82,7 @@ class RepurposeController extends Controller
     {
         $this->authorize('update', $repurpose);
 
-        return new RepurposeResource(ResumeRepurpose::execute($repurpose));
+        return new RepurposeResource(ResumeRepurpose::execute($repurpose, $request->user()));
     }
 
     public function disable(Request $request, Repurpose $repurpose): RepurposeResource

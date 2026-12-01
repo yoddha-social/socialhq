@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\Post\Status as PostStatus;
 use App\Enums\PostPlatform\ContentType;
+use App\Enums\Repurpose\PauseReason;
+use App\Enums\Repurpose\Status as RepurposeStatus;
+use App\Enums\SocialAccount\Platform;
 use App\Models\Idea;
 use App\Models\Post;
+use App\Models\Repurpose;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\Workspace;
@@ -14,7 +18,8 @@ use App\Models\Workspace;
  * Roles audit 2026-12-01, the screens that follow the server fixes, clicked
  * through: an approve-only person approves from the Approvals tab (R-8), a
  * Manager is told who disconnects a channel instead of getting the button
- * (R-9), and a Viewer reads an idea without an editor (BE-11).
+ * (R-9), a Viewer reads an idea without an editor (BE-11), and a repurpose
+ * paused for its creator says so and runs as whoever resumes it (R-20).
  */
 
 /**
@@ -97,4 +102,29 @@ test('a Viewer opens the ideas board from the sidebar and reads an idea, with no
     waitForGone($page, '@idea-read');
 
     expect(Idea::query()->sole()->title)->toBe('Momo week');
+});
+
+test('a repurpose paused because its creator left says so, and runs as whoever resumes it', function () {
+    [$owner, $workspace] = roleScreensSetup();
+    $source = SocialAccount::factory()->create(['workspace_id' => $workspace->id, 'platform' => Platform::Instagram]);
+    $youtube = SocialAccount::factory()->create(['workspace_id' => $workspace->id, 'platform' => Platform::YouTube]);
+    $repurpose = Repurpose::factory()->create([
+        'workspace_id' => $workspace->id,
+        'user_id' => null,
+        'source_social_account_id' => $source->id,
+        'status' => RepurposeStatus::Paused,
+        'paused_reason' => PauseReason::CreatorAccess,
+        'destinations' => [['social_account_id' => $youtube->id, 'content_type' => ContentType::YouTubeShort->value, 'meta' => []]],
+    ]);
+    $this->actingAs($owner);
+
+    $page = visit(route('app.repurposes.show', $repurpose))->resize(1440, 900);
+    waitFor($page, '@repurpose-health-banner');
+    $page->assertSeeIn('@repurpose-health-banner', __('socialhq.repurposes.health.creator_access'));
+
+    $page->click('@resume-repurpose');
+    waitForDatabase($page, fn (): bool => $repurpose->refresh()->status === RepurposeStatus::Active);
+
+    expect($repurpose->refresh()->user_id)->toBe($owner->id);
+    $page->assertNoJavaScriptErrors();
 });

@@ -9,7 +9,6 @@ use App\Enums\Repurpose\SourceFormat;
 use App\Enums\Repurpose\Status;
 use App\Models\Repurpose;
 use App\Models\SocialAccount;
-use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -27,7 +26,9 @@ class RepurposeFactory extends Factory
     {
         return [
             'workspace_id' => Workspace::factory(),
-            'user_id' => User::factory(),
+            // Social HQ: made by the workspace's owner, a member who may run it (a repurpose of
+            // someone outside its workspace pauses, roles audit R-20).
+            'user_id' => fn (array $attributes): ?string => Workspace::query()->find($attributes['workspace_id'])?->user_id,
             'source_social_account_id' => SocialAccount::factory(),
             'source_format' => SourceFormat::Reel,
             'publish_mode' => PublishMode::Publish,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\SocialHq\Errors;
 
+use App\SocialHq\Access\WhoChangesRoles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\ExceptionResponse;
@@ -26,8 +27,8 @@ use Throwable;
  * back with the refusal as an error, which the page shows or, when no field
  * takes it, a toast does (unshownRefusals.ts). The message is the one the
  * check gave (what is missing, who can help), or a general one that names
- * who changes roles; Laravel's default "This action is unauthorized." never
- * shows.
+ * the account owner, who changes roles; Laravel's default "This action is
+ * unauthorized." never shows.
  */
 final class ErrorPages
 {
@@ -88,7 +89,7 @@ final class ErrorPages
         $message = trim($exception->getMessage());
 
         return $message === '' || $message === 'This action is unauthorized.'
-            ? __('socialhq_roles.denied.action')
+            ? __('socialhq_roles.denied.action', ['who' => WhoChangesRoles::sentence()])
             : $message;
     }
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { IconCheck, IconChevronDown } from '@tabler/icons-vue';
+import { IconCheck, IconChevronDown, IconLock } from '@tabler/icons-vue';
 
 import RoleBadges from '@/components/socialhq/roles/RoleBadges.vue';
+import RoleLine from '@/components/socialhq/roles/RoleLine.vue';
 import type { CompanyRole } from '@/components/socialhq/roles/roles';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,7 +25,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ pick: [role: CompanyRole] }>();
 
-// A role above the viewer's access stays in the list, dimmed, with the reason on hover.
+// A role above the viewer's access stays in the list, with the reason written under it (roles audit UX-12).
 const pick = (role: CompanyRole, event: Event): void => {
     if (!role.assignable) {
         event.preventDefault();
@@ -66,13 +67,8 @@ const pick = (role: CompanyRole, event: Event): void => {
                 v-for="role in roles"
                 :key="role.id"
                 class="items-start gap-2.5 px-2.5 py-2"
-                :class="{ 'cursor-not-allowed opacity-50': !role.assignable }"
+                :class="{ 'cursor-not-allowed': !role.assignable }"
                 :aria-disabled="!role.assignable"
-                :title="
-                    role.assignable
-                        ? undefined
-                        : $t('socialhq_roles.members.menu.above')
-                "
                 :data-testid="`member-role-option-${role.key ?? role.id}`"
                 @select="pick(role, $event)"
             >
@@ -86,16 +82,25 @@ const pick = (role: CompanyRole, event: Event): void => {
                 />
                 <span class="flex min-w-0 flex-1 flex-col">
                     <span
-                        class="flex items-center gap-1.5 text-[13.5px] font-emphasis"
+                        class="flex flex-wrap items-center gap-1.5 text-[13.5px] font-emphasis"
+                        :class="role.assignable ? '' : 'text-muted-foreground'"
                     >
                         {{ role.name }}
                         <RoleBadges :role="role" custom-only />
                     </span>
-                    <span
-                        v-if="role.description"
+                    <RoleLine
                         class="text-[12.5px] leading-snug text-muted-foreground"
-                        >{{ role.description }}</span
+                        :description="role.description"
+                        :permissions="role.permissions"
+                    />
+                    <span
+                        v-if="!role.assignable"
+                        class="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground"
+                        :data-testid="`member-role-above-${role.key ?? role.id}`"
                     >
+                        <IconLock class="size-3 shrink-0" aria-hidden="true" />
+                        {{ $t('socialhq_roles.members.menu.above') }}
+                    </span>
                 </span>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

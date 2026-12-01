@@ -14,6 +14,7 @@ import ConfirmDeleteModal from '@/components/ConfirmDeleteModal.vue';
 import EditInviteDialog from '@/components/socialhq/members/EditInviteDialog.vue';
 import MemberWorkSummary from '@/components/socialhq/members/MemberWorkSummary.vue';
 import ChangeRoleDialog from '@/components/socialhq/roles/ChangeRoleDialog.vue';
+import InfoPopover from '@/components/socialhq/roles/InfoPopover.vue';
 import RolePicker from '@/components/socialhq/roles/RolePicker.vue';
 import type {
     CatalogGroup,
@@ -259,18 +260,20 @@ const resend = (invitation: WorkspaceInvitation): void => {
                     <span
                         v-if="lockedReasonKey(member)"
                         class="inline-flex h-9 min-w-0 flex-1 items-center gap-1.5 px-3 text-[13px] font-medium text-muted-foreground sm:w-[184px] sm:flex-none"
-                        :title="$t(lockedReasonKey(member) ?? '')"
                         :data-testid="`member-badge-${member.id}`"
                     >
-                        <IconLock class="size-3.5 shrink-0" />
+                        <IconLock class="size-3.5 shrink-0" aria-hidden="true" />
                         <span class="truncate">{{
                             roleLabelKey(member)
                                 ? $t(roleLabelKey(member) ?? '')
                                 : member.role?.name
                         }}</span>
-                        <span class="sr-only">{{
-                            $t(lockedReasonKey(member) ?? '')
-                        }}</span>
+                        <!-- The reason opens on click, tap and keyboard, not on hover only (roles audit UX-12). -->
+                        <InfoPopover
+                            :label="$t('socialhq_roles.members.why_locked')"
+                            :text="$t(lockedReasonKey(member) ?? '')"
+                            :test-id="`member-locked-why-${member.id}`"
+                        />
                     </span>
                     <div v-else class="min-w-0 flex-1 sm:flex-none">
                         <RolePicker

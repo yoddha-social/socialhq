@@ -33,6 +33,7 @@ import {
     channels,
     settings as workspaceSettings,
 } from '@/routes/app/workspace';
+import { index as accessRequests } from '@/routes/socialhq/access-requests';
 import { show as companyAi } from '@/routes/socialhq/ai-settings';
 import { show as aiUsage } from '@/routes/socialhq/ai-usage';
 import { index as brandKnowledge } from '@/routes/socialhq/brand';
@@ -46,6 +47,8 @@ export interface SettingsNavGroup {
         name: string;
         count?: number;
         children?: (NavItem & { name: string; exact?: boolean })[];
+        /** Other pages that belong to this item and highlight it (Access requests under Members). */
+        alsoActive?: string[];
     })[];
 }
 
@@ -137,6 +140,8 @@ export const useSettingsNavigation = () => {
                                   ),
                                   href: members.url(),
                                   icon: IconUsers,
+                                  // Roles audit UX-16: Access requests is a Members page.
+                                  alsoActive: [accessRequests.url()],
                                   children: [
                                       {
                                           name: 'socialhq_roles',

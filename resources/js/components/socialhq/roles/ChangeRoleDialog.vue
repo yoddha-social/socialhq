@@ -186,10 +186,13 @@ const confirmChange = (): void => {
 
                 <p
                     v-if="losesPublishing"
-                    class="flex gap-2 rounded-lg bg-amber-50 p-3 text-[13px] text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                    class="flex gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-[13px] text-foreground"
                     data-testid="change-role-approval-warning"
                 >
-                    <IconAlertTriangle class="mt-0.5 size-4 shrink-0" />
+                    <IconAlertTriangle
+                        class="mt-0.5 size-4 shrink-0 text-warning"
+                        aria-hidden="true"
+                    />
                     {{ $t('socialhq_roles.change.approval_warning') }}
                 </p>
                 <p

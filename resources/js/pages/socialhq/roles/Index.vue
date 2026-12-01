@@ -12,8 +12,10 @@ import { computed, ref } from 'vue';
 
 import CreateRoleDialog from '@/components/socialhq/roles/CreateRoleDialog.vue';
 import RoleBadges from '@/components/socialhq/roles/RoleBadges.vue';
+import RoleLine from '@/components/socialhq/roles/RoleLine.vue';
 import {
     catalogKeys,
+    peopleOnce,
     type RolePerson,
     type RolesPageProps,
 } from '@/components/socialhq/roles/roles';
@@ -32,14 +34,14 @@ const props = defineProps<RolesPageProps>();
 const total = computed(() => catalogKeys(props.catalog).length);
 const createOpen = ref(false);
 
-// Up to three faces per role, each person once (they may have it in several workspaces).
+const FACES = 3;
+
+// Up to three faces per role, each person once (they may have it in several workspaces), then "+N" (roles audit UX-16).
 const faces = (people: RolePerson[] = []): RolePerson[] =>
-    people
-        .filter(
-            (person, index) =>
-                people.findIndex((other) => other.id === person.id) === index,
-        )
-        .slice(0, 3);
+    peopleOnce(people).slice(0, FACES);
+
+const moreFaces = (people: RolePerson[] = []): number =>
+    Math.max(0, peopleOnce(people).length - FACES);
 
 const openCreateDialog = (): void => {
     createOpen.value = true;
@@ -154,12 +156,12 @@ const openCreateDialog = (): void => {
                             {{ role.name }}
                             <RoleBadges :role="role" />
                         </p>
-                        <p
-                            v-if="role.description"
-                            class="text-[13px] text-muted-foreground"
-                        >
-                            {{ role.description }}
-                        </p>
+                        <RoleLine
+                            class="block text-[13px] text-muted-foreground"
+                            :description="role.description"
+                            :permissions="role.permissions"
+                            :data-testid="`roles-row-line-${role.key ?? role.id}`"
+                        />
                     </div>
                     <span
                         class="hidden text-[12.5px] whitespace-nowrap text-muted-foreground sm:inline"
@@ -172,15 +174,41 @@ const openCreateDialog = (): void => {
                             })
                         }}
                     </span>
-                    <span class="flex w-[70px] justify-end -space-x-1.5">
+                    <span
+                        class="flex w-[94px] justify-end -space-x-1.5"
+                        :data-testid="`roles-row-people-${role.key ?? role.id}`"
+                    >
                         <Avatar
                             v-for="person in faces(role.people)"
                             :key="person.id"
                             :src="person.photo_url"
                             :name="person.name"
+                            :title="person.name"
                             class="size-7 ring-2 ring-card"
                             fallback-class="bg-sidebar-accent text-[10.5px] text-sidebar-accent-foreground"
                         />
+                        <span
+                            v-if="moreFaces(role.people) > 0"
+                            class="relative inline-flex size-7 items-center justify-center rounded-full bg-muted text-[10.5px] font-medium text-foreground ring-2 ring-card"
+                            :title="
+                                $tChoice(
+                                    'socialhq_roles.list.more_people_label',
+                                    moreFaces(role.people),
+                                    { count: String(moreFaces(role.people)) },
+                                )
+                            "
+                            :data-testid="`roles-row-more-${role.key ?? role.id}`"
+                            >{{
+                                $t('socialhq_roles.list.more_people', {
+                                    count: String(moreFaces(role.people)),
+                                })
+                            }}</span
+                        >
+                        <span v-if="role.people?.length" class="sr-only">{{
+                            peopleOnce(role.people)
+                                .map((person) => person.name)
+                                .join(', ')
+                        }}</span>
                         <span
                             v-if="!role.people?.length"
                             class="text-[12.5px] whitespace-nowrap text-muted-foreground"

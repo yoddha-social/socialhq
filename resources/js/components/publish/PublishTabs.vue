@@ -1,18 +1,32 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { IconCheck, IconChevronDown } from '@tabler/icons-vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import ResponsivePopover from '@/components/ResponsivePopover.vue';
+import { useWorkspaceAbilities } from '@/composables/useWorkspaceAbilities';
 import type { PublishCounts, PublishTab } from '@/types/publish';
 
-defineProps<{
+const props = defineProps<{
     tab: PublishTab;
     counts: PublishCounts;
     hrefFor: (tab: PublishTab) => string;
 }>();
 
-const tabs: PublishTab[] = ['queue', 'approvals', 'drafts', 'sent'];
+const { canApprove, canCreatePost } = useWorkspaceAbilities();
+
+// Social HQ (roles audit UX-20): Approvals stays empty for someone who neither
+// approves nor writes posts (others' requests are hidden from them), so it
+// isn't offered; a link straight to it still shows it.
+const tabs = computed<PublishTab[]>(() =>
+    (['queue', 'approvals', 'drafts', 'sent'] as PublishTab[]).filter(
+        (key) =>
+            key !== 'approvals' ||
+            canApprove.value ||
+            canCreatePost.value ||
+            props.tab === 'approvals',
+    ),
+);
 
 const selectOpen = ref(false);
 
@@ -46,7 +60,10 @@ const closeSelect = (): void => {
                     <IconChevronDown class="size-4 text-muted-foreground" />
                 </button>
             </template>
-            <nav class="flex flex-col gap-1" :aria-label="$t('posts.publish.tabs.label')">
+            <nav
+                class="flex flex-col gap-1"
+                :aria-label="$t('posts.publish.tabs.label')"
+            >
                 <p class="px-2 pt-1 pb-0.5 text-xs text-muted-foreground">
                     {{ $t('posts.publish.tabs.label') }}
                 </p>

@@ -596,7 +596,7 @@ return [
     ],
 
     'show' => [
-        'title' => 'Post Details',
+        'title' => 'Post details',
         'published_on' => 'Published on :date',
         'scheduled_for' => 'Scheduled for :date',
     ],
@@ -990,15 +990,15 @@ return [
         ],
         'actions' => [
             'edit' => 'Edit',
-            'publish_now' => 'Publish Now',
+            'publish_now' => 'Publish now',
             'move_to_top' => 'Move to top',
             'move_up' => 'Move up',
             'move_down' => 'Move down',
-            'duplicate' => 'Duplicate Post',
+            'duplicate' => 'Duplicate post',
             'share_link' => 'Share link in a post',
             'copy_link' => 'Copy link',
-            'move_to_drafts' => 'Move to Drafts',
-            'delete' => 'Delete Post',
+            'move_to_drafts' => 'Move to drafts',
+            'delete' => 'Delete post',
             'add_to_queue' => 'Add to queue',
             'add_to_queue_hint' => 'Add to the channel\'s next free posting time.',
             'queue_setup' => [

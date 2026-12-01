@@ -104,7 +104,7 @@ trait HasWorkspace
      * and `requires_approval` "may not publish directly" (always for agents).
      * Users outside the workspace get no access and are never gated.
      *
-     * @return array{is_owner: bool, is_admin: bool, requires_approval: bool, role: array{id: string, key: string|null, name: string}|null, permissions: list<string>}
+     * @return array{is_owner: bool, is_admin: bool, requires_approval: bool, role: array{id: string, key: string|null, name: string, description: string|null, built_in: bool, changed: bool}|null, permissions: list<string>}
      */
     public function accessIn(Workspace $workspace): array
     {

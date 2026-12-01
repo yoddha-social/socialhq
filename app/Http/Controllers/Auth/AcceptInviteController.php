@@ -69,8 +69,8 @@ class AcceptInviteController extends Controller
                     'is_admin' => $invite->is_admin,
                     'requires_approval' => $invite->requires_approval,
                 ],
-                // Social HQ: the role it joins with (null for an invite from before roles).
-                'role' => RoleResource::summary(Role::query()->find($invite->shq_role_id)),
+                // Social HQ: the role it joins with and what it does (null for an invite from before roles).
+                'role' => RoleResource::described(Role::query()->find($invite->shq_role_id)),
             ],
             // Social HQ: only the invited person, signed in, learns their account can't move.
             'otherAccount' => $user !== null && $invite->isFor($user->email) && AcceptInvite::holdsOtherAccount($user, $invite),

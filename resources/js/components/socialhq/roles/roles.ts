@@ -1,3 +1,5 @@
+import { trans } from 'laravel-vue-i18n';
+
 import type { WorkspacePermission } from '@/types';
 
 /** One permission of the catalog and the ones it needs (App\SocialHq\Access\Permission::catalog()). */
@@ -190,12 +192,18 @@ export const roleSummary = (
     }
 
     add(has('posts.approve'), 'approve_posts');
-    if (has('plan.manage')) {
-        add(true, 'plan_manage');
-    } else {
-        add(has('plan.copy'), 'plan_copy');
-        add(has('plan.creative'), 'plan_creative');
-    }
+    // "Manage the plan" widens copy and creative work to every item, but doesn't grant it (roles audit RM-5).
+    add(has('plan.manage'), 'plan_manage');
+    add(
+        has('plan.copy'),
+        has('plan.copy') && has('plan.manage') ? 'plan_copy_all' : 'plan_copy',
+    );
+    add(
+        has('plan.creative'),
+        has('plan.creative') && has('plan.manage')
+            ? 'plan_creative_all'
+            : 'plan_creative',
+    );
 
     add(has('plan.approve'), 'plan_approve');
     add(has('comment'), 'comment');
@@ -209,3 +217,83 @@ export const roleSummary = (
 /** How many people have a role: a person with it in several workspaces counts once. */
 export const peopleCount = (people: RolePerson[] = []): number =>
     new Set(people.map((person) => person.id)).size;
+
+/** Each person once, with the workspaces where they have the role (roles audit UX-15). */
+export const peopleOnce = (
+    people: RolePerson[] = [],
+): (RolePerson & { workspaces: string[] })[] => {
+    const byId = new Map<string, RolePerson & { workspaces: string[] }>();
+
+    people.forEach((person) => {
+        const seen = byId.get(person.id);
+
+        if (seen) {
+            seen.workspaces.push(person.workspace);
+        } else {
+            byId.set(person.id, { ...person, workspaces: [person.workspace] });
+        }
+    });
+
+    return [...byId.values()];
+};
+
+/**
+ * What a role does, as lang keys of short phrases for one sentence, when its
+ * own sentence isn't true or there is none (roles audit UX-2): "Writes posts
+ * that wait for approval and comments." An empty list means it changes
+ * nothing.
+ */
+export const roleLineKeys = (permissions: WorkspacePermission[]): string[] => {
+    const has = (key: WorkspacePermission): boolean =>
+        permissions.includes(key);
+    const keys: string[] = [];
+    const add = (when: boolean, key: string): void => {
+        if (when) {
+            keys.push(`socialhq_roles.line.${key}`);
+        }
+    };
+
+    add(has('posts.publish'), 'publish');
+    add(has('posts.create') && !has('posts.publish'), 'write_reviewed');
+    add(has('posts.approve'), 'approve_posts');
+    add(has('plan.manage'), 'plan_manage');
+    add(has('plan.copy'), has('plan.manage') ? 'copy_all' : 'copy_own');
+    add(
+        has('plan.creative'),
+        has('plan.manage') ? 'creative_all' : 'creative_own',
+    );
+    add(has('plan.approve'), 'plan_approve');
+    add(has('channels.manage'), 'channels');
+    add(has('team.manage'), 'members');
+    add(has('comment'), 'comment');
+    add(has('ai.use'), 'ai');
+
+    return keys;
+};
+
+/** Translated phrases joined as one sentence in the page's language: "A, b and c." */
+export const asSentence = (phrases: string[], locale?: string): string => {
+    let joined = phrases.join(', ');
+
+    try {
+        joined = new Intl.ListFormat(locale, {
+            style: 'long',
+            type: 'conjunction',
+        }).format(phrases);
+    } catch {
+        // An unknown locale keeps the comma list.
+    }
+
+    return joined === ''
+        ? ''
+        : `${joined.charAt(0).toLocaleUpperCase(locale)}${joined.slice(1)}.`;
+};
+
+/**
+ * The sentence a refusal ends with, resolved when the refusal shows: who
+ * changes roles, the account owner by name (roles audit UX-10, UX-23).
+ */
+export const whoChangesRoles = (ownerName: string | null): string =>
+    ownerName
+        ? trans('socialhq_roles.denied.who', { owner: ownerName })
+        : trans('socialhq_roles.denied.who_unnamed');

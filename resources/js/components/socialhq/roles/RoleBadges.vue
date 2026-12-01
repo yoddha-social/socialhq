@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 
 defineProps<{
     role: Pick<CompanyRole, 'built_in' | 'fixed' | 'changed'>;
-    /** Only "Custom" (menus, where built-in is the norm). */
+    /** Only "Custom" and "Changed" (pickers, where built-in is the norm; roles audit UX-2). */
     customOnly?: boolean;
 }>();
 </script>
@@ -40,7 +40,7 @@ defineProps<{
             {{ $t('socialhq_roles.badges.custom') }}
         </Badge>
         <Badge
-            v-if="!customOnly && role.changed"
+            v-if="role.changed"
             variant="warning"
             class="h-[22px] px-2"
             data-testid="role-badge-changed"

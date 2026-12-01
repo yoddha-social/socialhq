@@ -16,6 +16,8 @@ export interface BoardCardData {
     scheduled_on: string;
     due_on: string | null;
     assignee: PlanPerson | null;
+    /** Its assignee left the brand or no longer works on creatives (ProductionBoard::cards). */
+    assignee_stranded?: boolean;
     thumbnail_url: string | null;
     rounds: number;
 }

@@ -47,7 +47,7 @@ trait WorksOnPlans
         // Someone outside the workspace hears what any tool says; a member, what their role lacks.
         return Response::error($work === PlanWork::View || ! PlanAccess::canView($request->user(), $workspace)
             ? (new AuthorizationException)->getMessage()
-            : PlanAccess::refusal($work));
+            : PlanAccess::refusal($work, $workspace));
     }
 
     /**
@@ -56,7 +56,7 @@ trait WorksOnPlans
      */
     protected function refusalOn(Request $request, PlanItem $item, PlanWork $work): Response|ResponseFactory|null
     {
-        return PlanAccess::allowsOn($request->user(), $item, $work) ? null : Response::error(PlanAccess::refusal($work));
+        return PlanAccess::allowsOn($request->user(), $item, $work) ? null : Response::error(PlanAccess::refusalOn($request->user(), $item, $work));
     }
 
     /**

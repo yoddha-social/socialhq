@@ -7,6 +7,7 @@ namespace App\SocialHq\Access;
 use App\Models\User;
 use App\Models\Workspace;
 use App\SocialHq\Approval\ApprovalRules;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -188,20 +189,17 @@ final readonly class WorkspaceAccess
     }
 
     /**
-     * The role as pages show it: null for the owner and for a membership without a role.
+     * The role as pages show it: null for the owner and for a membership
+     * without a role. It carries what the role does (a sentence, or null
+     * when none is true any more) so people can see their own role (roles
+     * audit UX-1). Its permissions are the access's own (`permissions`).
      *
-     * @return array{id: string, key: string|null, name: string}|null
+     * @return array{id: string, key: string|null, name: string, description: string|null, built_in: bool, changed: bool}|null
      */
     public function roleSummary(): ?array
     {
-        if ($this->role === null) {
-            return null;
-        }
+        $role = RoleResource::described($this->role);
 
-        return [
-            'id' => $this->role->id,
-            'key' => $this->role->key?->value,
-            'name' => $this->role->name,
-        ];
+        return $role === null ? null : Arr::except($role, 'permissions');
     }
 }

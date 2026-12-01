@@ -6,7 +6,7 @@ withDefaults(
     defineProps<{
         title: string;
         description?: string | null;
-        /** members: 760px, list: 860px, wide: 1160px (the mockup's columns). */
+        /** members and list: 860px, one width for Members, Roles and Access requests (roles audit UX-16); wide: 1160px. */
         width?: 'members' | 'list' | 'wide';
         /** Breadcrumb above the title: earlier pages link, the last is this page. */
         crumbs?: { label: string; href?: string }[];
@@ -15,7 +15,7 @@ withDefaults(
 );
 
 const widths = {
-    members: 'max-w-[760px]',
+    members: 'max-w-[860px]',
     list: 'max-w-[860px]',
     wide: 'max-w-[1160px]',
 } as const;
@@ -40,6 +40,7 @@ const widths = {
                             v-if="crumb.href"
                             :href="crumb.href"
                             class="hover:text-foreground"
+                            :data-testid="`roles-crumb-${index}`"
                             >{{ crumb.label }}</Link
                         >
                         <span v-else class="truncate text-foreground">{{
@@ -54,11 +55,11 @@ const widths = {
                     {{ title }}
                 </h1>
                 <p
-                    v-if="description"
+                    v-if="description || $slots['description']"
                     class="mt-1 text-sm text-muted-foreground"
                     data-testid="settings-page-description"
                 >
-                    {{ description }}
+                    <slot name="description">{{ description }}</slot>
                 </p>
             </div>
             <div

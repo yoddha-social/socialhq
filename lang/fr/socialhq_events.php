@@ -172,6 +172,7 @@ return [
 
     'empty' => [
         'title' => 'You haven\'t added any dates yet',
+        'title_member' => 'No dates yet',
         'description' => 'To plan around festivals and holidays, use Import official dates. You confirm each date before the AI uses it.',
         'description_member' => 'To plan around festivals and holidays, someone who approves plan work needs to add the dates.',
         'description_brand' => 'To plan around festivals and holidays, the account owner imports the official dates. You can add this brand\'s own dates with Add a date.',

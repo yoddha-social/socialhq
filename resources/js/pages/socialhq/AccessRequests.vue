@@ -7,6 +7,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import SettingsListRow from '@/components/settings/SettingsListRow.vue';
 import RoleChoiceList from '@/components/socialhq/roles/RoleChoiceList.vue';
 import type { CompanyRole } from '@/components/socialhq/roles/roles';
+import RolesPageShell from '@/components/socialhq/roles/RolesPageShell.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -174,97 +175,109 @@ const submitDecline = (): void => {
 <template>
     <Head :title="$t('socialhq.signup.requests.page_title')" />
 
-    <SettingsLayout
-        :title="$t('socialhq.signup.requests.title')"
-        :description="$t('socialhq.signup.requests.description')"
-    >
-        <EmptyState
-            v-if="requests.length === 0"
-            :title="$t('socialhq.signup.requests.empty')"
-            data-testid="socialhq-access-requests-empty"
-        />
-
-        <EmptyState
-            v-else-if="workspaces.length === 0"
-            :icon="IconBuildingStore"
-            :title="$t('socialhq.signup.requests.no_workspaces_title')"
-            :description="
-                $t('socialhq.signup.requests.no_workspaces_description')
-            "
-            data-testid="socialhq-access-requests-no-workspaces"
+    <SettingsLayout>
+        <!-- The width of Members and Roles, the other people pages (roles audit UX-16). -->
+        <RolesPageShell
+            width="members"
+            :title="$t('socialhq.signup.requests.title')"
+            :description="$t('socialhq.signup.requests.description')"
         >
-            <template #action>
-                <Button as-child>
-                    <Link
-                        :href="createWorkspaceRoute()"
-                        data-testid="socialhq-access-requests-create-workspace"
-                    >
-                        {{ $t('socialhq.signup.requests.create_workspace') }}
-                    </Link>
-                </Button>
-            </template>
-        </EmptyState>
+            <EmptyState
+                v-if="requests.length === 0"
+                :title="$t('socialhq.signup.requests.empty')"
+                data-testid="socialhq-access-requests-empty"
+            />
 
-        <ul
-            v-else
-            class="divide-y divide-border rounded-lg border border-border"
-            data-testid="socialhq-access-requests"
-        >
-            <SettingsListRow
-                v-for="request in requests"
-                :key="request.id"
-                :icon="IconUserPlus"
-                :data-testid="`socialhq-access-request-${request.id}`"
+            <EmptyState
+                v-else-if="workspaces.length === 0"
+                :icon="IconBuildingStore"
+                :title="$t('socialhq.signup.requests.no_workspaces_title')"
+                :description="
+                    $t('socialhq.signup.requests.no_workspaces_description')
+                "
+                data-testid="socialhq-access-requests-no-workspaces"
             >
-                <div class="min-w-0">
-                    <p class="truncate text-sm font-medium text-foreground">
-                        {{ request.name }}
-                    </p>
-                    <p class="truncate text-sm text-muted-foreground">
-                        {{ request.email }}
-                        <template v-if="request.requested_at">
-                            ·
+                <template #action>
+                    <Button as-child>
+                        <Link
+                            :href="createWorkspaceRoute()"
+                            data-testid="socialhq-access-requests-create-workspace"
+                        >
                             {{
-                                $t('socialhq.signup.requests.requested', {
-                                    time: date.diffForHumans(
-                                        request.requested_at,
-                                    ),
-                                })
+                                $t('socialhq.signup.requests.create_workspace')
                             }}
-                        </template>
-                    </p>
-                </div>
-
-                <template #actions>
-                    <div class="flex shrink-0 gap-2">
-                        <Button
-                            v-if="canDecline"
-                            variant="ghost"
-                            :aria-label="
-                                $t('socialhq.signup.requests.decline_label', {
-                                    name: personLabel(request),
-                                })
-                            "
-                            :data-testid="`socialhq-access-decline-${request.id}`"
-                            @click="openDecline(request)"
-                        >
-                            {{ $t('socialhq.signup.requests.decline') }}
-                        </Button>
-                        <Button
-                            :aria-label="
-                                $t('socialhq.signup.requests.approve_label', {
-                                    name: personLabel(request),
-                                })
-                            "
-                            :data-testid="`socialhq-access-approve-${request.id}`"
-                            @click="openApprove(request)"
-                        >
-                            {{ $t('socialhq.signup.requests.approve') }}
-                        </Button>
-                    </div>
+                        </Link>
+                    </Button>
                 </template>
-            </SettingsListRow>
-        </ul>
+            </EmptyState>
+
+            <ul
+                v-else
+                class="divide-y divide-border rounded-lg border border-border"
+                data-testid="socialhq-access-requests"
+            >
+                <SettingsListRow
+                    v-for="request in requests"
+                    :key="request.id"
+                    :icon="IconUserPlus"
+                    :data-testid="`socialhq-access-request-${request.id}`"
+                >
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-medium text-foreground">
+                            {{ request.name }}
+                        </p>
+                        <p class="truncate text-sm text-muted-foreground">
+                            {{ request.email }}
+                            <template v-if="request.requested_at">
+                                ·
+                                {{
+                                    $t('socialhq.signup.requests.requested', {
+                                        time: date.diffForHumans(
+                                            request.requested_at,
+                                        ),
+                                    })
+                                }}
+                            </template>
+                        </p>
+                    </div>
+
+                    <template #actions>
+                        <div class="flex shrink-0 gap-2">
+                            <Button
+                                v-if="canDecline"
+                                variant="ghost"
+                                :aria-label="
+                                    $t(
+                                        'socialhq.signup.requests.decline_label',
+                                        {
+                                            name: personLabel(request),
+                                        },
+                                    )
+                                "
+                                :data-testid="`socialhq-access-decline-${request.id}`"
+                                @click="openDecline(request)"
+                            >
+                                {{ $t('socialhq.signup.requests.decline') }}
+                            </Button>
+                            <Button
+                                :aria-label="
+                                    $t(
+                                        'socialhq.signup.requests.approve_label',
+                                        {
+                                            name: personLabel(request),
+                                        },
+                                    )
+                                "
+                                :data-testid="`socialhq-access-approve-${request.id}`"
+                                @click="openApprove(request)"
+                            >
+                                {{ $t('socialhq.signup.requests.approve') }}
+                            </Button>
+                        </div>
+                    </template>
+                </SettingsListRow>
+            </ul>
+        </RolesPageShell>
     </SettingsLayout>
 
     <Dialog v-model:open="isApproveOpen">

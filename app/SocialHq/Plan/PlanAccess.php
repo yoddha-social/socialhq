@@ -7,6 +7,7 @@ namespace App\SocialHq\Plan;
 use App\Models\User;
 use App\Models\Workspace;
 use App\SocialHq\Access\Permission;
+use App\SocialHq\Access\WhoChangesRoles;
 use App\SocialHq\Access\WorkspaceAccess;
 use App\SocialHq\Approval\ApprovalRules;
 use App\SocialHq\Production\Brief;
@@ -184,7 +185,7 @@ final class PlanAccess
         $workspace = $user?->currentWorkspace;
 
         abort_if($workspace === null, Response::HTTP_NOT_FOUND);
-        abort_unless(self::allows($user, $workspace, $work), Response::HTTP_FORBIDDEN, self::refusal($work));
+        abort_unless(self::allows($user, $workspace, $work), Response::HTTP_FORBIDDEN, self::refusal($work, $workspace));
 
         return $workspace;
     }
@@ -197,7 +198,7 @@ final class PlanAccess
     {
         $found = self::findItem(self::workspace($request), $item);
 
-        abort_unless(self::allowsOn($request->user(), $found, $work), Response::HTTP_FORBIDDEN, self::refusal($work));
+        abort_unless(self::allowsOn($request->user(), $found, $work), Response::HTTP_FORBIDDEN, self::refusalOn($request->user(), $found, $work));
 
         return $found;
     }
@@ -224,12 +225,30 @@ final class PlanAccess
     }
 
     /**
-     * What the person is told when this work is refused: what is missing and
-     * who can change it.
+     * What the person is told when their role refuses this work: what is
+     * missing and who can change it, the account owner by name (roles audit
+     * UX-10). Without a workspace, the signed-in person's current one.
      */
-    public static function refusal(PlanWork $work): string
+    public static function refusal(PlanWork $work, ?Workspace $workspace = null): string
     {
-        return __("socialhq_roles.denied.plan.{$work->value}");
+        return __("socialhq_roles.denied.plan.{$work->value}", ['who' => WhoChangesRoles::sentence($workspace)]);
+    }
+
+    /**
+     * What the person is told when this work on this item is refused. Copy
+     * and creatives have two reasons (roles audit UX-10): the role doesn't
+     * do that work at all, or it does but the item isn't the person's (an
+     * item they don't own, a brief not assigned to them).
+     */
+    public static function refusalOn(User $user, PlanItem $item, PlanWork $work): string
+    {
+        $workspace = self::workspaceOf($item);
+
+        if (in_array($work, [PlanWork::Copy, PlanWork::Creative], true) && $workspace !== null && self::allows($user, $workspace, $work)) {
+            return __("socialhq_roles.denied.plan.{$work->value}_not_assigned");
+        }
+
+        return self::refusal($work, $workspace);
     }
 
     /**

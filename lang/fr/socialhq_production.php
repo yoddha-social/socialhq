@@ -181,6 +181,14 @@ return [
         'next_round' => 'Your next upload starts round :round.',
         'waiting_review' => 'This round is in review. Uploads open again if changes are requested.',
         'approved' => 'The creative is approved. These are the final files.',
+        'approved_member' => 'The creative is approved. These are the final files. To replace them, ask a workspace admin to reopen the creative.',
+        'reopen' => 'Reopen creative',
+        'reopen_title' => 'Reopen the creative?',
+        'reopen_description' => 'Round :round stays as it was. Files you upload next start round :next, which needs approval again before a post can use it.',
+        'remove_file' => 'Remove :name',
+        'remove_title' => 'Remove :name?',
+        'remove_description' => 'It comes out of round :round for everyone. To replace it, upload the new file.',
+        'remove_confirm' => 'Remove file',
         'send_for_review' => 'Send for review',
         'approve' => 'Approve creative',
         'request_changes' => 'Request changes',
@@ -199,6 +207,8 @@ return [
             'cannot_submit' => 'To send the creative for review, upload files for this round first.',
             'cannot_approve' => 'This creative isn\'t in review, so it can\'t be approved. Reload the page to see where it stands.',
             'cannot_request_changes' => 'This creative isn\'t in review, so you can\'t request changes. Reload the page to see where it stands.',
+            'cannot_remove' => 'This file can\'t be removed now: its round went for review. Reload the page to see where it stands.',
+            'cannot_reopen' => 'This creative isn\'t approved, so there\'s nothing to reopen. Reload the page to see where it stands.',
         ],
     ],
 
@@ -281,6 +291,8 @@ return [
         'creative_approved' => 'Creative approved.',
         'changes_requested' => 'Changes requested. Your note is in the review thread.',
         'files_uploaded' => '{0} No files uploaded.|{1} File uploaded.|[2,*] :count files uploaded.',
+        'file_removed' => 'File removed.',
+        'creative_reopened' => 'Creative reopened. Upload the new files.',
     ],
 
     'review' => [

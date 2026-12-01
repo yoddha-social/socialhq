@@ -206,3 +206,132 @@ test('deleting a brand deletes its creative files', function () {
 
     Storage::disk('local')->assertMissing($path);
 });
+
+test('a file of the open round can be removed, and a round left empty goes back to where it was', function () {
+    uploadCreative($this, $this->designer, UploadedFile::fake()->image('draft.png'));
+    uploadCreative($this, $this->designer, UploadedFile::fake()->image('draft-again.png'));
+    [$keep, $repeat] = BriefFile::query()->orderBy('id')->get()->all();
+
+    $this->actingAs($this->designer)->get(route('socialhq.plan.items.show', $this->item->id))
+        ->assertInertia(fn (Assert $page) => $page->where('brief.open_round', 1));
+
+    $this->actingAs($this->designer)->delete(route('socialhq.plan.items.brief.files.destroy', ['item' => $this->item->id, 'file' => $repeat->id]))
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('flash.success', __('socialhq_production.flash.file_removed'));
+
+    Storage::disk('local')->assertMissing($repeat->path);
+    Storage::disk('local')->assertExists($keep->path);
+    expect(BriefFile::query()->pluck('id')->all())->toBe([$keep->id])
+        ->and($this->brief->fresh()->stage)->toBe(BriefStage::InProgress);
+
+    // The round's last file: nothing was made yet, so the brief is back in To do.
+    $this->actingAs($this->designer)->delete(route('socialhq.plan.items.brief.files.destroy', ['item' => $this->item->id, 'file' => $keep->id]));
+    expect(BriefFile::query()->count())->toBe(0)
+        ->and($this->brief->fresh()->stage)->toBe(BriefStage::Todo);
+
+    // A new round sent back with changes: emptying the next round puts it back in Changes requested.
+    uploadCreative($this, $this->designer);
+    $this->actingAs($this->designer)->post(route('socialhq.plan.items.brief.submit', $this->item->id));
+    $this->actingAs($this->owner)->post(route('socialhq.plan.items.brief.request-changes', $this->item->id), ['note' => 'Bigger logo', 'round' => 1]);
+    uploadCreative($this, $this->designer, UploadedFile::fake()->image('v2.png'));
+    $second = BriefFile::query()->where('round', 2)->sole();
+
+    $this->actingAs($this->designer)->delete(route('socialhq.plan.items.brief.files.destroy', ['item' => $this->item->id, 'file' => $second->id]))->assertSessionHasNoErrors();
+
+    expect(BriefFile::query()->pluck('round')->all())->toBe([1])
+        ->and($this->brief->fresh()->stage)->toBe(BriefStage::ChangesRequested);
+
+    $this->actingAs($this->designer)->get(route('socialhq.plan.items.show', $this->item->id))
+        ->assertInertia(fn (Assert $page) => $page->where('brief.open_round', null)->where('brief.next_round', 2));
+});
+
+test('files of a round that went for review stay', function () {
+    uploadCreative($this, $this->designer);
+    $file = BriefFile::query()->sole();
+    $remove = fn (User $user): TestResponse => $this->actingAs($user)->delete(route('socialhq.plan.items.brief.files.destroy', ['item' => $this->item->id, 'file' => $file->id]));
+
+    // In review.
+    $this->actingAs($this->designer)->post(route('socialhq.plan.items.brief.submit', $this->item->id));
+    $remove($this->designer)->assertSessionHasErrors(['file' => __('socialhq_production.creative.errors.cannot_remove')]);
+    $remove($this->owner)->assertSessionHasErrors('file');
+
+    // Sent back: the reviewed round is the record of what was reviewed.
+    $this->actingAs($this->owner)->post(route('socialhq.plan.items.brief.request-changes', $this->item->id), ['note' => 'Bigger logo', 'round' => 1]);
+    $remove($this->designer)->assertSessionHasErrors('file');
+
+    // Approved.
+    uploadCreative($this, $this->designer, UploadedFile::fake()->image('v2.png'));
+    $this->actingAs($this->designer)->post(route('socialhq.plan.items.brief.submit', $this->item->id));
+    $this->actingAs($this->owner)->post(route('socialhq.plan.items.brief.approve', $this->item->id), ['round' => 2]);
+    $final = BriefFile::query()->where('round', 2)->sole();
+    $this->actingAs($this->designer)->delete(route('socialhq.plan.items.brief.files.destroy', ['item' => $this->item->id, 'file' => $final->id]))->assertSessionHasErrors('file');
+
+    Storage::disk('local')->assertExists($file->path);
+    Storage::disk('local')->assertExists($final->path);
+    expect(BriefFile::query()->count())->toBe(2);
+
+    // Someone outside the workspace can't reach it at all.
+    $remove(workspaceOutsider($this->workspace))->assertForbidden();
+});
+
+test('removing never reaches another brief\'s file', function () {
+    uploadCreative($this, $this->designer);
+    $path = 'socialhq/briefs/other/x.png';
+    Storage::disk('local')->put($path, 'png');
+    $otherBrief = Brief::factory()->create(['stage' => BriefStage::InProgress]);
+    $foreign = BriefFile::query()->create(['brief_id' => $otherBrief->id, 'round' => 1, 'path' => $path, 'original_name' => 'x.png', 'mime_type' => 'image/png', 'size' => 3]);
+
+    // Under this item, another brief's file is not this brief's: nothing is removed.
+    $this->actingAs($this->designer)->delete(route('socialhq.plan.items.brief.files.destroy', ['item' => $this->item->id, 'file' => $foreign->id]));
+    // Through the other item, this workspace's people get a 404.
+    $this->actingAs($this->owner)->delete(route('socialhq.plan.items.brief.files.destroy', ['item' => $otherBrief->item_id, 'file' => $foreign->id]))->assertNotFound();
+
+    expect($foreign->fresh())->not->toBeNull();
+    Storage::disk('local')->assertExists($path);
+});
+
+test('removing a file is creative work on the brief, as uploading is: a Viewer can\'t', function () {
+    uploadCreative($this, $this->designer);
+    $file = BriefFile::query()->sole();
+
+    $this->actingAs(memberWithRole($this->workspace, 'viewer'))
+        ->deleteJson(route('socialhq.plan.items.brief.files.destroy', ['item' => $this->item->id, 'file' => $file->id]))
+        ->assertForbidden();
+
+    expect($file->fresh())->not->toBeNull();
+    Storage::disk('local')->assertExists($file->path);
+});
+
+test('an approver reopens an approved creative so new files can replace it', function () {
+    uploadCreative($this, $this->designer);
+    $this->actingAs($this->designer)->post(route('socialhq.plan.items.brief.submit', $this->item->id));
+
+    // Only an approved creative is reopened.
+    $this->actingAs($this->owner)->post(route('socialhq.plan.items.brief.reopen', $this->item->id))
+        ->assertSessionHasErrors(['creative' => __('socialhq_production.creative.errors.cannot_reopen')]);
+
+    $this->actingAs($this->owner)->post(route('socialhq.plan.items.brief.approve', $this->item->id), ['round' => 1]);
+
+    // Members who don't approve can't reopen it.
+    $this->actingAs($this->designer)->post(route('socialhq.plan.items.brief.reopen', $this->item->id))->assertForbidden();
+    expect($this->brief->fresh()->stage)->toBe(BriefStage::Approved);
+
+    $this->actingAs($this->owner)->post(route('socialhq.plan.items.brief.reopen', $this->item->id))
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('flash.success', __('socialhq_production.flash.creative_reopened'));
+
+    $brief = $this->brief->fresh();
+    expect($brief->stage)->toBe(BriefStage::InProgress)
+        ->and($brief->approved_at)->toBeNull()
+        ->and(ItemReview::query()->where('brief_id', $brief->id)->latest('id')->first())
+        ->kind->toBe(ReviewKind::Reopened)
+        ->round->toBe(1)
+        ->user_id->toBe($this->owner->id);
+
+    // The approved round stays; the replacement is round 2.
+    uploadCreative($this, $this->designer, UploadedFile::fake()->image('replacement.png'))->assertSessionHasNoErrors();
+    expect(BriefFile::query()->orderBy('id')->pluck('round')->all())->toBe([1, 2]);
+
+    $this->actingAs($this->designer)->get(route('socialhq.plan.items.show', $this->item->id))
+        ->assertInertia(fn (Assert $page) => $page->where('brief.open_round', 2));
+});

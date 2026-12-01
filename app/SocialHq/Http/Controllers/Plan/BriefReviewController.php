@@ -16,7 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The review of a brief's creative: the current round is sent for review;
- * approvers approve it (the final creative) or ask for changes.
+ * approvers approve it (the final creative) or ask for changes, and reopen
+ * an approved creative to have it replaced.
  */
 class BriefReviewController extends Controller
 {
@@ -39,6 +40,16 @@ class BriefReviewController extends Controller
         BriefRounds::requestChanges($this->brief($request, $item, approve: true), $request->user(), (string) $request->validated('note'), (int) $request->validated('round'));
 
         return back()->with('flash.success', __('socialhq_production.flash.changes_requested'));
+    }
+
+    /**
+     * Reopen the approved creative so new files can replace it (approvers).
+     */
+    public function reopen(Request $request, int $item): RedirectResponse
+    {
+        BriefRounds::reopen($this->brief($request, $item, approve: true), $request->user());
+
+        return back()->with('flash.success', __('socialhq_production.flash.creative_reopened'));
     }
 
     private function brief(Request $request, int $item, bool $approve = false): Brief

@@ -155,6 +155,7 @@ final class ItemPage
             'accepts_uploads' => BriefRounds::acceptsUploads($brief),
             'next_round' => BriefRounds::uploadRound($brief),
             'can_submit' => BriefRounds::acceptsUploads($brief) && BriefRounds::submitBlocker($brief) === null,
+            'open_round' => BriefRounds::openRound($brief),
             'rounds' => $brief->files
                 ->groupBy('round')
                 ->sortKeysDesc()

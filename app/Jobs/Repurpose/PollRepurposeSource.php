@@ -16,6 +16,7 @@ use App\Models\RepurposeItem;
 use App\Models\SocialAccount;
 use App\Services\Repurpose\SourceFetcherFactory;
 use App\Services\Social\TokenRedactor;
+use App\SocialHq\Automations\AutomationAccess;
 use App\SocialHq\Companies\CompanyAccess;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
@@ -99,11 +100,15 @@ class PollRepurposeSource implements ShouldBeUnique, ShouldQueue
     private function activeRepurposes(): Collection
     {
         return Repurpose::query()
+            ->with(['user', 'workspace'])
             ->where('source_social_account_id', $this->account->id)
             ->where('status', Status::Active)
             // Social HQ: a paused company downloads nothing and makes no posts until it is restored.
             ->whereNotIn('workspace_id', array_keys(CompanyAccess::pausedWorkspaceIds()))
-            ->get();
+            ->get()
+            // Social HQ (roles audit R-20): one whose creator may no longer run it pauses instead.
+            ->reject(AutomationAccess::pauseIfRefused(...))
+            ->values();
     }
 
     /**

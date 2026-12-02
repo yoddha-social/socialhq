@@ -11,6 +11,7 @@ use App\SocialHq\Events\Nager\NagerDate;
 use App\SocialHq\Events\Nager\NagerDateUnavailable;
 use App\SocialHq\Http\Requests\Plan\ImportHolidayCountriesRequest;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
@@ -27,7 +28,7 @@ class EventCountryImportController extends Controller
 {
     public function store(ImportHolidayCountriesRequest $request): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         EventController::ensureMayChange($request, $workspace, shared: true);
         $countries = $request->countries();
         self::ensureCovered($countries);

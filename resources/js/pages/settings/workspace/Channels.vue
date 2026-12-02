@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { orderChannels } from '@/composables/useChannelOrder';
 import { useConnectChannelDialog } from '@/composables/useConnectChannelDialog';
 import { useNetworkConnect } from '@/composables/useNetworkConnect';
+import { useWorkspaceAbilities } from '@/composables/useWorkspaceAbilities';
 import SettingsLayout from '@/layouts/SettingsLayout.vue';
 import { Platform } from '@/types/platform';
 import type {
@@ -31,6 +32,8 @@ const platforms = computed<AvailablePlatform[]>(
     () => (page.props.connectablePlatforms as AvailablePlatform[]) ?? [],
 );
 const { open: openConnectDialog, openAt } = useConnectChannelDialog();
+// Social HQ (roles audit R-9): disconnecting is its own switch.
+const { canDisconnectChannels } = useWorkspaceAbilities();
 const { startConnect, instagramMethods } = useNetworkConnect(platforms);
 
 const canLinkFacebook = (channel: ConnectedAccount): boolean =>
@@ -66,41 +69,42 @@ const disconnectChannel = (channel: ConnectedAccount): void =>
             </Button>
         </template>
 
-            <ul v-if="channels.length > 0" class="flex flex-col gap-3">
-                <li
-                    v-for="channel in channels"
-                    :key="channel.id"
-                    :data-testid="`channel-list-row-${channel.id}`"
-                >
-                    <ChannelListItem
-                        :channel="channel"
-                        :can-link-facebook="canLinkFacebook(channel)"
-                        @reconnect="reconnectChannel"
-                        @link-facebook="linkFacebook"
-                        @disconnect="disconnectChannel"
-                    />
-                </li>
-            </ul>
-
-            <EmptyState
-                v-else
-                :title="$t('channels.empty')"
-                :description="$t('channels.empty_description')"
-                data-testid="channels-empty"
+        <ul v-if="channels.length > 0" class="flex flex-col gap-3">
+            <li
+                v-for="channel in channels"
+                :key="channel.id"
+                :data-testid="`channel-list-row-${channel.id}`"
             >
-                <template #illustration>
-                    <ChannelsEmptyIllustration />
-                </template>
-                <template #action>
-                    <Button
-                        data-testid="channels-empty-connect"
-                        @click="openConnectDialog()"
-                    >
-                        <IconPlus class="size-4" />
-                        {{ $t('channels.connect') }}
-                    </Button>
-                </template>
-            </EmptyState>
+                <ChannelListItem
+                    :channel="channel"
+                    :can-link-facebook="canLinkFacebook(channel)"
+                    :can-disconnect="canDisconnectChannels"
+                    @reconnect="reconnectChannel"
+                    @link-facebook="linkFacebook"
+                    @disconnect="disconnectChannel"
+                />
+            </li>
+        </ul>
+
+        <EmptyState
+            v-else
+            :title="$t('channels.empty')"
+            :description="$t('channels.empty_description')"
+            data-testid="channels-empty"
+        >
+            <template #illustration>
+                <ChannelsEmptyIllustration />
+            </template>
+            <template #action>
+                <Button
+                    data-testid="channels-empty-connect"
+                    @click="openConnectDialog()"
+                >
+                    <IconPlus class="size-4" />
+                    {{ $t('channels.connect') }}
+                </Button>
+            </template>
+        </EmptyState>
 
         <DisconnectChannelDialog
             ref="disconnectDialog"

@@ -79,6 +79,31 @@ final class ItemPosts
     private const array MOVABLE = [PostStatus::Draft, PostStatus::Scheduled];
 
     /**
+     * Why this person's post may not be linked to the item, or null when it
+     * may: the person may create the item's post ("Write copy" on it and
+     * "Write posts") and nothing stands in its way any more (copy and
+     * creative approved), the check the item's "Create post" makes (roles
+     * audit 2026-12-01, R-4).
+     */
+    public static function linkRefusal(User $user, PlanItem $item): ?string
+    {
+        if (! PlanAccess::itemAbilities($user, $item)['canCreatePost']) {
+            return __('socialhq_production.post.who_creates');
+        }
+
+        $item->loadMissing('latestVersion');
+        $blockers = CreatePostFromItem::blockers($item);
+
+        if ($blockers === []) {
+            return null;
+        }
+
+        return in_array(CreatePostFromItem::BLOCKED_BY_PLACEHOLDERS, $blockers, true)
+            ? __('socialhq_production.post.errors.placeholders', ['gaps' => implode(', ', Placeholders::inVersion($item->latestVersion))])
+            : __('socialhq_production.post.errors.not_ready');
+    }
+
+    /**
      * Links the posts just saved to the item they were made from, and
      * records when the item got its first post. A post already linked to an
      * item keeps that link.

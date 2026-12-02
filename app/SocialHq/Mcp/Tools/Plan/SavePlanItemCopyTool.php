@@ -15,6 +15,7 @@ use App\SocialHq\Plan\ItemCopy;
 use App\SocialHq\Plan\ItemSource;
 use App\SocialHq\Plan\ItemVersion;
 use App\SocialHq\Plan\PlanItem;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\DB;
 use Laravel\Mcp\Request;
@@ -36,7 +37,7 @@ class SavePlanItemCopyTool extends Tool
 
     public function handle(Request $request): Response|ResponseFactory
     {
-        $workspace = $this->planWorkspace($request);
+        $workspace = $this->planWorkspace($request, PlanWork::Copy);
 
         if (! $workspace instanceof Workspace) {
             return $workspace;
@@ -46,6 +47,10 @@ class SavePlanItemCopyTool extends Tool
 
         if (! $item instanceof PlanItem) {
             return $item;
+        }
+
+        if (($refusal = $this->refusalOn($request, $item, PlanWork::Copy)) !== null) {
+            return $refusal;
         }
 
         $copy = $request->validate([

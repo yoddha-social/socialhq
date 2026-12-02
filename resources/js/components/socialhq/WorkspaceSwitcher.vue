@@ -11,6 +11,7 @@ import {
 } from '@tabler/icons-vue';
 import { computed, ref } from 'vue';
 
+import RoleLine from '@/components/socialhq/roles/RoleLine.vue';
 import { usePendingAccessRequests } from '@/components/socialhq/signup';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +27,7 @@ import {
 import WorkspaceUpgradeDialog from '@/components/workspaces/WorkspaceUpgradeDialog.vue';
 import { useWorkspaceAbilities } from '@/composables/useWorkspaceAbilities';
 import { useWorkspaceLimit } from '@/composables/useWorkspaceLimit';
+import { useYourRole } from '@/composables/useYourRole';
 import { members } from '@/routes/app';
 import { settings as workspaceSettings } from '@/routes/app/workspace';
 import {
@@ -44,6 +46,8 @@ const workspaces = computed(() => page.props.auth.workspaces ?? []);
 const { canCreateWorkspace, canManageTeam, canManageWorkspace } =
     useWorkspaceAbilities();
 const { createOrUpgrade } = useWorkspaceLimit(() => workspaces.value.length);
+
+const yours = useYourRole();
 
 const upgradeDialogOpen = ref(false);
 const pendingAccessRequests = usePendingAccessRequests();
@@ -105,7 +109,53 @@ const createWorkspace = (): void => {
                     />
                 </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent class="w-64" align="start" :side-offset="4">
+            <DropdownMenuContent class="w-72" align="start" :side-offset="4">
+                <!-- Your role here and who changes it (roles audit UX-1, R-13). -->
+                <div
+                    v-if="currentWorkspace && yours.shown.value"
+                    class="flex flex-col gap-0.5 px-2 pt-1.5 pb-2"
+                    data-testid="socialhq-your-role"
+                >
+                    <p class="text-xs text-muted-foreground">
+                        {{ $t('socialhq_roles.yours.label') }}
+                    </p>
+                    <p
+                        class="text-sm font-emphasis text-foreground"
+                        data-testid="socialhq-your-role-name"
+                    >
+                        {{
+                            yours.role.value?.name ??
+                            $t('socialhq_roles.yours.owner')
+                        }}
+                    </p>
+                    <p class="text-[12.5px] leading-snug text-muted-foreground">
+                        <template v-if="yours.isOwner.value">{{
+                            $t('socialhq_roles.yours.owner_line')
+                        }}</template>
+                        <RoleLine
+                            v-else
+                            :description="yours.role.value?.description"
+                            :permissions="yours.permissions.value"
+                            data-testid="socialhq-your-role-line"
+                        />
+                    </p>
+                    <p
+                        v-if="!yours.isOwner.value"
+                        class="text-[12.5px] leading-snug text-muted-foreground"
+                        data-testid="socialhq-your-role-ask"
+                    >
+                        {{
+                            yours.ownerName.value
+                                ? $t('socialhq_roles.yours.ask', {
+                                      owner: yours.ownerName.value,
+                                  })
+                                : $t('socialhq_roles.yours.ask_unnamed')
+                        }}
+                    </p>
+                </div>
+                <DropdownMenuSeparator
+                    v-if="currentWorkspace && yours.shown.value"
+                />
                 <DropdownMenuLabel
                     class="px-2 py-1.5 text-xs font-medium tracking-normal text-muted-foreground normal-case"
                 >

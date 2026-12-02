@@ -6,12 +6,13 @@ namespace App\SocialHq\Production;
 
 use App\Models\User;
 use App\Models\Workspace;
+use App\SocialHq\Access\Permission;
 use App\SocialHq\Plan\PlanOptions;
 use Illuminate\Support\Collection;
 
 /**
- * Who a brief can be assigned to: the brand's people, as PlanOptions::owners()
- * defines them (the members and the account owner).
+ * Who a brief can be assigned to: the brand's people whose role works on
+ * creatives (PlanOptions::holding()).
  */
 final class BriefTeam
 {
@@ -20,7 +21,7 @@ final class BriefTeam
      */
     public static function members(Workspace $workspace): Collection
     {
-        return PlanOptions::owners($workspace);
+        return PlanOptions::holding($workspace, Permission::PlanCreative);
     }
 
     /**

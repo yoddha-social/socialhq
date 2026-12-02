@@ -28,4 +28,29 @@ class InviteFactory extends Factory
             'workspaces' => [],
         ];
     }
+
+    /**
+     * Every invite has a link secret, readable as `$invite->token` on the
+     * instance the factory returns. An expiry given to the factory stays.
+     */
+    public function configure(): static
+    {
+        return $this->afterMaking(function (Invite $invite): void {
+            if ($invite->token_hash !== null) {
+                return;
+            }
+
+            $expiresAt = $invite->expires_at;
+            $invite->issueToken();
+
+            if ($expiresAt !== null) {
+                $invite->expires_at = $expiresAt;
+            }
+        });
+    }
+
+    public function expired(): static
+    {
+        return $this->state(fn (): array => ['expires_at' => now()->subDay()]);
+    }
 }

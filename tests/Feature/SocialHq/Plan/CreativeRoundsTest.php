@@ -290,6 +290,18 @@ test('removing never reaches another brief\'s file', function () {
     Storage::disk('local')->assertExists($path);
 });
 
+test('removing a file is creative work on the brief, as uploading is: a Viewer can\'t', function () {
+    uploadCreative($this, $this->designer);
+    $file = BriefFile::query()->sole();
+
+    $this->actingAs(memberWithRole($this->workspace, 'viewer'))
+        ->deleteJson(route('socialhq.plan.items.brief.files.destroy', ['item' => $this->item->id, 'file' => $file->id]))
+        ->assertForbidden();
+
+    expect($file->fresh())->not->toBeNull();
+    Storage::disk('local')->assertExists($file->path);
+});
+
 test('an approver reopens an approved creative so new files can replace it', function () {
     uploadCreative($this, $this->designer);
     $this->actingAs($this->designer)->post(route('socialhq.plan.items.brief.submit', $this->item->id));

@@ -155,7 +155,7 @@ return [
         'role' => 'Вас пригласили как <strong>:role</strong>.',
         'roles' => ['admin' => 'Администратор', 'member' => 'Участник', 'needs_approval' => 'Участник (публикации требуют одобрения)'],
         'button' => 'Принять приглашение',
-        'expiry' => 'Приглашение действует 7 дней.',
+        'expiry' => 'Приглашение действует 14 дней.',
     ],
 
     'socialhq_access_requested' => [
@@ -165,15 +165,15 @@ return [
         'heading' => 'Someone is waiting for access',
         'body' => ':name (:email) signed up with a company email. Let them into a workspace, or decline.',
         'button' => 'Review the request',
-        'note' => 'Only the account owner and workspace admins get this email.',
+        'note' => 'Only the account owner and the people who manage members get this email.',
     ],
 
     'socialhq_access_approved' => [
         'subject' => "You're in: :app is ready",
         'title' => 'Access approved',
-        'preview' => 'An admin let you into :app.',
+        'preview' => 'You’ve been let into :app.',
         'heading' => "You're in",
-        'body' => 'An admin added you to: :workspaces.',
+        'body' => 'You were added to: :workspaces.',
         'button' => 'Open :app',
     ],
 

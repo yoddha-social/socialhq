@@ -52,6 +52,12 @@ const props = defineProps({
         type: String,
         default: 'confirm-delete-action',
     },
+
+    // Social HQ: the action can't run (the dialog says why); typing doesn't unlock it.
+    blocked: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 const emit = defineEmits(['deleted', 'closed']);
@@ -96,7 +102,8 @@ onBeforeUnmount(() => {
 const requiresConfirmation = computed(() => confirmText.value.length > 0);
 const isConfirmed = computed(
     () =>
-        !requiresConfirmation.value || confirmInput.value.trim() === confirmText.value,
+        !requiresConfirmation.value ||
+        confirmInput.value.trim() === confirmText.value,
 );
 
 const remove = () => {
@@ -107,7 +114,8 @@ const remove = () => {
     processing.value = true;
 
     if (request.value) {
-        request.value()
+        request
+            .value()
             .then(() => {
                 close();
                 emit('deleted');
@@ -195,6 +203,9 @@ defineExpose({
                 }}</DialogDescription>
             </DialogHeader>
 
+            <!-- Social HQ: what else the dialog needs to say (a member's work before removing them). -->
+            <slot />
+
             <div v-if="requiresConfirmation" class="space-y-2">
                 <p
                     class="flex flex-wrap items-center gap-1 text-sm text-muted-foreground"
@@ -255,7 +266,7 @@ defineExpose({
                 <Button
                     variant="destructive"
                     :data-testid="actionTestId"
-                    :disabled="processing || !isConfirmed"
+                    :disabled="processing || !isConfirmed || blocked"
                     @click="remove"
                 >
                     {{ action }}

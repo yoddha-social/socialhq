@@ -26,6 +26,7 @@ use App\SocialHq\Plan\PlanChanged;
 use App\SocialHq\Plan\PlanItem;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\PlanOptions;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Production\BriefStage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,7 +51,7 @@ class PlanItemWriteController extends Controller
 {
     public function store(StorePlanItemRequest $request, string $month): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request);
+        $workspace = PlanAccess::workspace($request, PlanWork::Manage);
         $plan = PlanMonth::findOrCreate($workspace, PlanMonth::parse($month, $request->user()), $request->user());
         $channel = SocialAccount::query()->where('workspace_id', $workspace->id)->findOrFail($request->validated('social_account_id'));
 
@@ -73,7 +74,7 @@ class PlanItemWriteController extends Controller
 
     public function update(UpdatePlanItemRequest $request, int $item): RedirectResponse
     {
-        $found = PlanAccess::item($request, $item);
+        $found = PlanAccess::item($request, $item, PlanWork::Manage);
         $channel = SocialAccount::query()->where('workspace_id', $found->workspace_id)->findOrFail($request->validated('social_account_id'));
         $kept = 0;
 
@@ -117,7 +118,7 @@ class PlanItemWriteController extends Controller
 
     public function move(MovePlanItemRequest $request, int $item): RedirectResponse
     {
-        $found = PlanAccess::item($request, $item);
+        $found = PlanAccess::item($request, $item, PlanWork::Manage);
         $day = $request->validated('scheduled_on');
 
         if ($found->scheduled_on->toDateString() !== $day) {
@@ -139,7 +140,7 @@ class PlanItemWriteController extends Controller
      */
     public function accept(Request $request, int $item): RedirectResponse
     {
-        $found = PlanAccess::item($request, $item);
+        $found = PlanAccess::item($request, $item, PlanWork::Manage);
 
         $this->change($found, function (PlanItem $locked) use ($request): void {
             $this->ensureStatus($locked, ItemStatus::Suggested);
@@ -156,7 +157,7 @@ class PlanItemWriteController extends Controller
 
     public function drop(DropPlanItemRequest $request, int $item): RedirectResponse
     {
-        $found = PlanAccess::item($request, $item);
+        $found = PlanAccess::item($request, $item, PlanWork::Manage);
         $kept = 0;
 
         $this->change($found, function (PlanItem $locked) use ($request, &$kept): void {
@@ -176,7 +177,7 @@ class PlanItemWriteController extends Controller
      */
     public function restore(Request $request, int $item): RedirectResponse
     {
-        $found = PlanAccess::item($request, $item);
+        $found = PlanAccess::item($request, $item, PlanWork::Manage);
 
         $this->change($found, function (PlanItem $locked): void {
             $this->ensureStatus($locked, ItemStatus::Dropped);
@@ -198,7 +199,7 @@ class PlanItemWriteController extends Controller
      */
     public function destroy(DestroyPlanItemRequest $request, int $item): RedirectResponse
     {
-        $found = PlanAccess::item($request, $item);
+        $found = PlanAccess::item($request, $item, PlanWork::Manage);
         $kept = 0;
 
         $this->change($found, function (PlanItem $locked) use ($request, &$kept): void {
@@ -227,7 +228,7 @@ class PlanItemWriteController extends Controller
      */
     public function acceptAll(Request $request, string $month): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request);
+        $workspace = PlanAccess::workspace($request, PlanWork::Manage);
         $plan = PlanMonth::find($workspace, PlanMonth::parse($month, $request->user()));
 
         if ($plan !== null) {

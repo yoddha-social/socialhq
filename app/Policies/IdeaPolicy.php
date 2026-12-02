@@ -6,8 +6,14 @@ namespace App\Policies;
 
 use App\Models\Idea;
 use App\Models\User;
+use App\SocialHq\Access\WorkspaceAccess;
 use Illuminate\Auth\Access\Response;
 
+/**
+ * Social HQ (roles audit 2026-12-01, BE-11): every member reads the ideas
+ * board, as they read every post and the plan; adding, changing, moving and
+ * deleting ideas is "Write posts".
+ */
 class IdeaPolicy
 {
     public function create(User $user): bool
@@ -18,12 +24,22 @@ class IdeaPolicy
 
     public function viewAny(User $user): bool
     {
-        return $this->create($user);
+        $workspace = $user->currentWorkspace;
+
+        return $workspace !== null && WorkspaceAccess::of($user, $workspace)->isMember;
     }
 
+    /**
+     * An idea of another workspace is denied as not found, so its existence
+     * does not leak across tenants.
+     */
     public function view(User $user, Idea $idea): bool|Response
     {
-        return $this->update($user, $idea);
+        if ($idea->workspace_id !== $user->current_workspace_id) {
+            return Response::denyAsNotFound();
+        }
+
+        return $this->viewAny($user);
     }
 
     /**

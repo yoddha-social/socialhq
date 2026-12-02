@@ -3,6 +3,7 @@ import { router, useForm, useHttp, usePage } from '@inertiajs/vue3';
 import {
     IconAlertTriangle,
     IconCheck,
+    IconCopy,
     IconLoader2,
     IconLock,
     IconMessageReport,
@@ -22,15 +23,15 @@ import KeywordsForPost from '@/components/socialhq/keywords/KeywordsForPost.vue'
 import ReviewDecisionDialog from '@/components/socialhq/plan/item/ReviewDecisionDialog.vue';
 import type {
     CopyVersion,
-    PlanAbilities,
     PlanItemDetail,
+    PlanItemPageAbilities,
 } from '@/components/socialhq/plan/item/types';
-import { trackUnsavedWork } from '@/components/socialhq/plan/item/unsavedWork';
 import UnsupportedDetailsNote from '@/components/socialhq/plan/UnsupportedDetailsNote.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { trackUnsavedWork } from '@/composables/useUnsavedWorkGuard';
 import { characterCount } from '@/lib/characters';
 import { extractErrorMessage } from '@/lib/httpError';
 import {
@@ -45,7 +46,7 @@ import { store as storeVersion } from '@/routes/socialhq/plan/items/versions';
 const props = defineProps<{
     item: PlanItemDetail;
     latest: CopyVersion | null;
-    abilities: PlanAbilities;
+    abilities: PlanItemPageAbilities;
     aiAvailable: boolean;
     /** "Keywords for this post"; null when the brand has no SEO keywords. */
     keywords: KeywordPanel | null;
@@ -115,6 +116,41 @@ const isLocked = computed(
     () => props.item.copy_status === 'approved' && !unlocked.value,
 );
 const isInReview = computed(() => props.item.copy_status === 'in_review');
+/** Roles review: copy is written by its item's owner, or by whoever manages the plan. */
+const readOnly = computed(() => !props.abilities.canEditCopy);
+
+/**
+ * Someone who can't write this copy reads it as text, not as a greyed-out
+ * form (roles audit UX-4). What they typed before a refusal (their role
+ * changed while the page was open) stays, readable and copyable (UX-24).
+ */
+const trapped = computed(() => readOnly.value && hasChanges.value);
+const shown = computed<CopyFields>(() =>
+    trapped.value ? form.data() : fieldsOf(props.latest),
+);
+const shownHashtags = computed(() =>
+    shown.value.hashtags.split(/\s+/).filter((tag) => tag !== ''),
+);
+const copied = ref(false);
+
+const copyTypedText = async (): Promise<void> => {
+    const text = [
+        shown.value.caption,
+        shown.value.hashtags,
+        isVideo.value ? shown.value.script : '',
+        shown.value.notes,
+    ]
+        .map((part) => part.trim())
+        .filter((part) => part !== '')
+        .join('\n\n');
+
+    try {
+        await navigator.clipboard.writeText(text);
+        copied.value = true;
+    } catch {
+        toast.error(trans('socialhq.refusals.request_failed'));
+    }
+};
 
 /** Copy with gaps in square brackets can't be approved (the server refuses it too). */
 const latestHasGaps = computed(
@@ -131,6 +167,7 @@ const overBy = computed(() =>
 /** Copy sent back with changes goes for review again only as a new version (saving one makes it a draft). */
 const canSubmit = computed(
     () =>
+        !readOnly.value &&
         props.latest !== null &&
         !hasChanges.value &&
         props.item.copy_status === 'draft',
@@ -184,7 +221,7 @@ const keywordAnswer = ref<({ number: number } & KeywordAnswer) | null>(null);
 
 /** AI writes from the saved copy, so it waits for unsaved edits to be saved or discarded. */
 const showAi = computed(
-    () => props.aiAvailable && props.abilities.canWork && !isLocked.value,
+    () => props.aiAvailable && !readOnly.value && !isLocked.value,
 );
 
 onBeforeUnmount(() => {
@@ -418,13 +455,22 @@ const confirmDecision = (note: string): void => {
         <p
             v-if="latest === null && !hasChanges"
             class="px-5 pt-2 text-sm text-muted-foreground"
+            :class="{ 'pb-5': readOnly }"
             data-testid="item-copy-empty"
         >
-            {{
+            <!-- Someone who can't write it is told who does, never to write it (roles audit UX-3). -->
+            <template v-if="readOnly">{{
+                item.owner
+                    ? $t('socialhq_production.item.copy.empty_read', {
+                          name: item.owner.name,
+                      })
+                    : $t('socialhq_production.item.copy.empty_read_unowned')
+            }}</template>
+            <template v-else>{{
                 showAi
                     ? $t('socialhq_production.item.copy.empty_ai')
                     : $t('socialhq_production.item.copy.empty')
-            }}
+            }}</template>
         </p>
 
         <div
@@ -433,10 +479,15 @@ const confirmDecision = (note: string): void => {
             data-testid="item-copy-locked"
         >
             <span class="flex items-center gap-2">
-                <IconLock class="size-4 shrink-0" />
-                {{ $t('socialhq_production.item.copy.locked') }}
+                <IconLock class="size-4 shrink-0" aria-hidden="true" />
+                {{
+                    readOnly
+                        ? $t('socialhq_production.item.copy.locked_read')
+                        : $t('socialhq_production.item.copy.locked')
+                }}
             </span>
             <Button
+                v-if="!readOnly"
                 size="sm"
                 variant="outline"
                 data-testid="item-copy-new-version"
@@ -446,134 +497,248 @@ const confirmDecision = (note: string): void => {
             </Button>
         </div>
 
+        <div
+            v-if="readOnly && (latest !== null || trapped)"
+            class="grid gap-5 px-5 pt-4 pb-4"
+            data-testid="item-copy-read"
+        >
+            <div
+                v-if="trapped"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-foreground"
+                role="status"
+                data-testid="item-copy-trapped"
+            >
+                <span class="flex min-w-0 items-start gap-2">
+                    <IconAlertTriangle
+                        class="mt-0.5 size-4 shrink-0 text-warning"
+                        aria-hidden="true"
+                    />
+                    {{ $t('socialhq_production.item.copy.unsaved_refused') }}
+                </span>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="item-copy-copy-text"
+                    @click="copyTypedText"
+                >
+                    <IconCheck v-if="copied" />
+                    <IconCopy v-else />
+                    {{
+                        copied
+                            ? $t('socialhq_production.item.copy.copied')
+                            : $t('socialhq_production.item.copy.copy_text')
+                    }}
+                </Button>
+            </div>
+            <dl class="grid gap-5">
+                <div class="grid gap-1.5">
+                    <dt class="text-sm font-medium">
+                        {{ $t('socialhq_production.item.copy.caption') }}
+                    </dt>
+                    <dd
+                        class="text-[15px] leading-relaxed break-words whitespace-pre-line text-foreground select-text"
+                        data-testid="item-copy-read-caption"
+                    >
+                        {{ shown.caption }}
+                    </dd>
+                </div>
+                <div v-if="shownHashtags.length" class="grid gap-1.5">
+                    <dt class="text-sm font-medium">
+                        {{ $t('socialhq_production.item.copy.hashtags') }}
+                    </dt>
+                    <dd
+                        class="flex flex-wrap gap-1.5"
+                        data-testid="item-copy-read-hashtags"
+                    >
+                        <span
+                            v-for="(tag, index) in shownHashtags"
+                            :key="`${tag}-${index}`"
+                            class="rounded-full bg-muted px-2.5 py-0.5 text-[13px] text-foreground"
+                            >{{ tag }}</span
+                        >
+                    </dd>
+                </div>
+                <div
+                    v-if="isVideo && shown.script.trim() !== ''"
+                    class="grid gap-1.5"
+                >
+                    <dt class="text-sm font-medium">
+                        {{ $t('socialhq_production.item.copy.script') }}
+                    </dt>
+                    <dd
+                        class="font-mono text-[13px] leading-relaxed break-words whitespace-pre-line text-foreground"
+                        data-testid="item-copy-read-script"
+                    >
+                        {{ shown.script }}
+                    </dd>
+                </div>
+                <div v-if="shown.notes.trim() !== ''" class="grid gap-1.5">
+                    <dt class="text-sm font-medium">
+                        {{ $t('socialhq_production.item.copy.notes') }}
+                    </dt>
+                    <dd
+                        class="border-s-2 border-border ps-3 text-sm break-words whitespace-pre-line text-muted-foreground"
+                        data-testid="item-copy-read-notes"
+                    >
+                        {{ shown.notes }}
+                    </dd>
+                </div>
+            </dl>
+            <p
+                v-if="latest && !trapped"
+                class="text-xs text-muted-foreground"
+                data-testid="item-copy-read-version"
+            >
+                {{
+                    $t('socialhq_production.item.copy.saved_as', {
+                        number: String(latest.number),
+                    })
+                }}
+            </p>
+        </div>
+
         <form
+            v-if="!readOnly"
             class="grid gap-5 px-5 pt-4 pb-2"
             data-testid="item-copy-form"
             @submit.prevent="save"
         >
-            <div class="grid gap-2">
-                <div class="flex items-end justify-between gap-3">
-                    <Label for="socialhq-copy-caption">
-                        {{ $t('socialhq_production.item.copy.caption') }}
-                    </Label>
-                    <span
-                        class="text-xs tabular-nums"
-                        :class="
-                            overBy > 0
-                                ? 'font-medium text-destructive-text'
-                                : 'text-muted-foreground'
+            <fieldset class="contents" data-testid="item-copy-fields">
+                <div class="grid gap-2">
+                    <div class="flex items-end justify-between gap-3">
+                        <Label for="socialhq-copy-caption">
+                            {{ $t('socialhq_production.item.copy.caption') }}
+                        </Label>
+                        <span
+                            class="text-xs tabular-nums"
+                            :class="
+                                overBy > 0
+                                    ? 'font-medium text-destructive-text'
+                                    : 'text-muted-foreground'
+                            "
+                            data-testid="item-copy-count"
+                        >
+                            {{
+                                item.max_length === null
+                                    ? $t(
+                                          'socialhq_production.item.copy.count_plain',
+                                          { count: String(captionLength) },
+                                      )
+                                    : $t(
+                                          'socialhq_production.item.copy.count',
+                                          {
+                                              count: String(captionLength),
+                                              max: String(item.max_length),
+                                          },
+                                      )
+                            }}
+                        </span>
+                    </div>
+                    <Textarea
+                        id="socialhq-copy-caption"
+                        v-model="form.caption"
+                        class="min-h-48 text-[15px] leading-relaxed"
+                        :readonly="isReadonly"
+                        :placeholder="
+                            $t(
+                                'socialhq_production.item.copy.caption_placeholder',
+                            )
                         "
-                        data-testid="item-copy-count"
+                        :aria-invalid="form.errors.caption ? true : undefined"
+                        :aria-describedby="
+                            form.errors.caption
+                                ? 'socialhq-copy-caption-error'
+                                : undefined
+                        "
+                        data-testid="item-copy-caption"
+                    />
+                    <p
+                        v-if="overBy > 0"
+                        class="text-xs text-destructive-text"
+                        data-testid="item-copy-over"
                     >
                         {{
-                            item.max_length === null
-                                ? $t(
-                                      'socialhq_production.item.copy.count_plain',
-                                      { count: String(captionLength) },
-                                  )
-                                : $t('socialhq_production.item.copy.count', {
-                                      count: String(captionLength),
-                                      max: String(item.max_length),
-                                  })
+                            $t('socialhq_production.item.copy.over_limit', {
+                                count: String(overBy),
+                            })
                         }}
-                    </span>
+                    </p>
+                    <p
+                        v-if="form.errors.caption"
+                        id="socialhq-copy-caption-error"
+                        class="text-sm text-destructive-text"
+                    >
+                        {{ form.errors.caption }}
+                    </p>
                 </div>
-                <Textarea
-                    id="socialhq-copy-caption"
-                    v-model="form.caption"
-                    class="min-h-48 text-[15px] leading-relaxed"
-                    :readonly="isReadonly"
-                    :placeholder="
-                        $t('socialhq_production.item.copy.caption_placeholder')
-                    "
-                    :aria-invalid="form.errors.caption ? true : undefined"
-                    :aria-describedby="
-                        form.errors.caption
-                            ? 'socialhq-copy-caption-error'
-                            : undefined
-                    "
-                    data-testid="item-copy-caption"
-                />
-                <p
-                    v-if="overBy > 0"
-                    class="text-xs text-destructive-text"
-                    data-testid="item-copy-over"
-                >
-                    {{
-                        $t('socialhq_production.item.copy.over_limit', {
-                            count: String(overBy),
-                        })
-                    }}
-                </p>
-                <p
-                    v-if="form.errors.caption"
-                    id="socialhq-copy-caption-error"
-                    class="text-sm text-destructive-text"
-                >
-                    {{ form.errors.caption }}
-                </p>
-            </div>
 
-            <div class="grid gap-2">
-                <Label for="socialhq-copy-hashtags">
-                    {{ $t('socialhq_production.item.copy.hashtags') }}
-                </Label>
-                <Input
-                    id="socialhq-copy-hashtags"
-                    v-model="form.hashtags"
-                    :readonly="isReadonly"
-                    :placeholder="
-                        $t('socialhq_production.item.copy.hashtags_placeholder')
-                    "
-                    :aria-invalid="form.errors.hashtags ? true : undefined"
-                    data-testid="item-copy-hashtags"
-                />
-                <p
-                    v-if="form.errors.hashtags"
-                    class="text-sm text-destructive-text"
-                >
-                    {{ form.errors.hashtags }}
-                </p>
-            </div>
+                <div class="grid gap-2">
+                    <Label for="socialhq-copy-hashtags">
+                        {{ $t('socialhq_production.item.copy.hashtags') }}
+                    </Label>
+                    <Input
+                        id="socialhq-copy-hashtags"
+                        v-model="form.hashtags"
+                        :readonly="isReadonly"
+                        :placeholder="
+                            $t(
+                                'socialhq_production.item.copy.hashtags_placeholder',
+                            )
+                        "
+                        :aria-invalid="form.errors.hashtags ? true : undefined"
+                        data-testid="item-copy-hashtags"
+                    />
+                    <p
+                        v-if="form.errors.hashtags"
+                        class="text-sm text-destructive-text"
+                    >
+                        {{ form.errors.hashtags }}
+                    </p>
+                </div>
 
-            <div v-if="isVideo" class="grid gap-2">
-                <Label for="socialhq-copy-script">
-                    {{ $t('socialhq_production.item.copy.script') }}
-                </Label>
-                <Textarea
-                    id="socialhq-copy-script"
-                    v-model="form.script"
-                    class="min-h-56 font-mono text-[13px] leading-relaxed"
-                    :readonly="isReadonly"
-                    :placeholder="
-                        $t('socialhq_production.item.copy.script_placeholder')
-                    "
-                    :aria-invalid="form.errors.script ? true : undefined"
-                    data-testid="item-copy-script"
-                />
-                <p
-                    v-if="form.errors.script"
-                    class="text-sm text-destructive-text"
-                >
-                    {{ form.errors.script }}
-                </p>
-            </div>
+                <div v-if="isVideo" class="grid gap-2">
+                    <Label for="socialhq-copy-script">
+                        {{ $t('socialhq_production.item.copy.script') }}
+                    </Label>
+                    <Textarea
+                        id="socialhq-copy-script"
+                        v-model="form.script"
+                        class="min-h-56 font-mono text-[13px] leading-relaxed"
+                        :readonly="isReadonly"
+                        :placeholder="
+                            $t(
+                                'socialhq_production.item.copy.script_placeholder',
+                            )
+                        "
+                        :aria-invalid="form.errors.script ? true : undefined"
+                        data-testid="item-copy-script"
+                    />
+                    <p
+                        v-if="form.errors.script"
+                        class="text-sm text-destructive-text"
+                    >
+                        {{ form.errors.script }}
+                    </p>
+                </div>
 
-            <div class="grid gap-2">
-                <Label for="socialhq-copy-notes">
-                    {{ $t('socialhq_production.item.copy.notes') }}
-                </Label>
-                <Textarea
-                    id="socialhq-copy-notes"
-                    v-model="form.notes"
-                    class="min-h-20"
-                    :readonly="isReadonly"
-                    :placeholder="
-                        $t('socialhq_production.item.copy.notes_placeholder')
-                    "
-                    data-testid="item-copy-notes"
-                />
-            </div>
+                <div class="grid gap-2">
+                    <Label for="socialhq-copy-notes">
+                        {{ $t('socialhq_production.item.copy.notes') }}
+                    </Label>
+                    <Textarea
+                        id="socialhq-copy-notes"
+                        v-model="form.notes"
+                        class="min-h-20"
+                        :readonly="isReadonly"
+                        :placeholder="
+                            $t(
+                                'socialhq_production.item.copy.notes_placeholder',
+                            )
+                        "
+                        data-testid="item-copy-notes"
+                    />
+                </div>
+            </fieldset>
         </form>
 
         <div
@@ -617,6 +782,11 @@ const confirmDecision = (note: string): void => {
         />
 
         <div
+            v-if="
+                !readOnly ||
+                copyError ||
+                (isInReview && abilities.canApprove && !hasChanges)
+            "
             class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t bg-card/95 px-5 py-3 backdrop-blur"
             data-testid="item-copy-actions"
         >
@@ -632,10 +802,10 @@ const confirmDecision = (note: string): void => {
                 <span v-else-if="copyError" class="text-destructive-text">
                     {{ copyError }}
                 </span>
-                <span v-else-if="hasChanges">
+                <span v-else-if="hasChanges && !readOnly">
                     {{ $t('socialhq_production.item.copy.unsaved') }}
                 </span>
-                <span v-else-if="latest">
+                <span v-else-if="latest && !readOnly">
                     {{
                         $t('socialhq_production.item.copy.saved_as', {
                             number: String(latest.number),
@@ -646,8 +816,9 @@ const confirmDecision = (note: string): void => {
             <div class="flex flex-wrap items-center gap-2">
                 <Button
                     v-if="
-                        hasChanges ||
-                        (unlocked && item.copy_status === 'approved')
+                        !readOnly &&
+                        (hasChanges ||
+                            (unlocked && item.copy_status === 'approved'))
                     "
                     variant="ghost"
                     data-testid="item-copy-discard"
@@ -669,11 +840,13 @@ const confirmDecision = (note: string): void => {
                         }}
                     </Button>
                     <Button
-                        :disabled="latestHasGaps"
+                        :disabled="latestHasGaps || abilities.ownCopy"
                         :aria-describedby="
-                            latestHasGaps
-                                ? 'socialhq-copy-placeholders'
-                                : undefined
+                            abilities.ownCopy
+                                ? 'socialhq-copy-own'
+                                : latestHasGaps
+                                  ? 'socialhq-copy-placeholders'
+                                  : undefined
                         "
                         data-testid="item-copy-approve"
                         @click="openApprove"
@@ -693,7 +866,7 @@ const confirmDecision = (note: string): void => {
                     {{ $t('socialhq_production.item.copy.send_for_review') }}
                 </Button>
                 <Button
-                    v-if="!isLocked"
+                    v-if="!isLocked && !readOnly"
                     :disabled="
                         !hasChanges ||
                         form.caption.trim() === '' ||
@@ -707,6 +880,14 @@ const confirmDecision = (note: string): void => {
                 </Button>
             </div>
         </div>
+        <p
+            v-if="isInReview && abilities.canApprove && abilities.ownCopy"
+            id="socialhq-copy-own"
+            class="px-5 pb-3 text-xs text-muted-foreground"
+            data-testid="item-copy-approve-own"
+        >
+            {{ $t('socialhq_roles.denied.plan.approve_own') }}
+        </p>
         <p
             v-if="isInReview && !abilities.canApprove"
             class="px-5 pb-3 text-xs text-muted-foreground"

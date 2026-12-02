@@ -37,6 +37,11 @@ class AcceptInvite
                 return Result::AlreadyAccepted;
             }
 
+            // Social HQ: an invite works for 14 days; "Resend" gives it new ones (roles audit R-1).
+            if ($lockedInvite->isExpired()) {
+                return Result::Expired;
+            }
+
             $workspaces = ResolveInviteWorkspaces::execute($lockedInvite);
 
             if ($workspaces->isEmpty()) {
@@ -46,12 +51,13 @@ class AcceptInvite
             }
 
             // Already on the account: still attach any missing workspace memberships.
+            // Social HQ: a teammate invited to another workspace joins it (roles audit R-7).
             if ($user->account_id === $lockedInvite->account_id) {
-                AttachInviteWorkspaces::execute($user, $lockedInvite, $workspaces);
+                $joined = AttachInviteWorkspaces::execute($user, $lockedInvite, $workspaces);
 
                 $lockedInvite->update(['accepted_at' => now()]);
 
-                return Result::AlreadyMember;
+                return $joined > 0 ? Result::Accepted : Result::AlreadyMember;
             }
 
             // Social HQ: invites go to any address (the inviter never learns

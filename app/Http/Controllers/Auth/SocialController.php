@@ -57,7 +57,8 @@ class SocialController extends Controller
     {
         $workspace = $request->user()->currentWorkspace;
 
-        $this->authorize('manageAccounts', $workspace);
+        // Social HQ: a disconnect deletes the channel's posts and Insights, so it has its own switch (R-9).
+        $this->authorize('disconnectAccounts', $workspace);
 
         if ($account->workspace_id !== $workspace->id) {
             abort(403);

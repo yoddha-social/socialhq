@@ -126,6 +126,8 @@ export type WebsiteKeywordGroup = (typeof WEBSITE_KEYWORD_GROUPS)[number];
 
 export interface WebsiteProp {
     aiAvailable: boolean;
+    /** Whether the viewer's role may use AI, which reading the website needs. */
+    canUseAi?: boolean;
     maxPages: number;
     crawl: {
         id: number;

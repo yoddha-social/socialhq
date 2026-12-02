@@ -7,6 +7,7 @@ namespace App\SocialHq\Http\Controllers\Plan;
 use App\Http\Controllers\Controller;
 use App\SocialHq\Http\Requests\Plan\ReviewDecisionRequest;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Production\Brief;
 use App\SocialHq\Production\BriefRounds;
 use Illuminate\Http\RedirectResponse;
@@ -53,6 +54,6 @@ class BriefReviewController extends Controller
 
     private function brief(Request $request, int $item, bool $approve = false): Brief
     {
-        return PlanAccess::item($request, $item, $approve)->brief ?? abort(Response::HTTP_NOT_FOUND);
+        return PlanAccess::item($request, $item, $approve ? PlanWork::Approve : PlanWork::Creative)->brief ?? abort(Response::HTTP_NOT_FOUND);
     }
 }

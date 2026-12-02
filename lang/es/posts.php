@@ -1005,7 +1005,7 @@ return [
             'queue_setup' => [
                 'title' => 'Aún no configuraste la cola de este canal',
                 'body' => 'Para agregar posts a la cola, define los horarios de publicación del canal. Cada post de la cola sale en el siguiente horario libre.',
-                'body_member' => 'Para agregar posts a la cola, un admin del workspace tiene que definir los horarios de publicación de este canal.',
+                'body_member' => 'Para agregar posts a la cola, alguien que gestione los canales tiene que definir los horarios de publicación de este canal.',
                 'not_now' => 'Ahora no',
                 'action' => 'Definir horarios',
             ],

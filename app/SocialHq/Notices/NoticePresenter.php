@@ -37,19 +37,25 @@ class NoticePresenter
     {
         $kind = $notice->kind;
         $data = $notice->data;
+        $automation = (string) data_get($data, 'automation', 'repeat');
         $replace = [
             'channel' => (string) data_get($data, 'channel', ''),
             'actor' => (string) data_get($data, 'actor', ''),
             'count' => (string) data_get($data, 'count', 0),
+            'workspace' => (string) data_get($data, 'workspace', ''),
+            'role' => (string) data_get($data, 'role', ''),
+            'creator' => filled(data_get($data, 'creator')) ? (string) data_get($data, 'creator') : __('socialhq.notices.kinds.automation_paused.former_member'),
         ];
 
         return [
             'id' => $notice->id,
             'kind' => $kind->value,
             'tone' => $kind->tone(),
-            'title' => $kind === NoticeKind::PostsAtRisk
-                ? trans_choice('socialhq.notices.kinds.posts_at_risk.title', (int) data_get($data, 'count', 0), $replace)
-                : __("socialhq.notices.kinds.{$kind->value}.title", $replace),
+            'title' => match ($kind) {
+                NoticeKind::PostsAtRisk => trans_choice('socialhq.notices.kinds.posts_at_risk.title', (int) data_get($data, 'count', 0), $replace),
+                NoticeKind::AutomationPaused => __("socialhq.notices.kinds.automation_paused.title.{$automation}", $replace),
+                default => __("socialhq.notices.kinds.{$kind->value}.title", $replace),
+            },
             'body' => self::body($notice),
             'created_at' => $notice->created_at->toIso8601ZuluString(),
             'read' => $notice->read_at !== null,
@@ -65,6 +71,10 @@ class NoticePresenter
             NoticeKind::PostFailed, NoticeKind::PostRejected => data_get($data, 'reason') ?: data_get($data, 'excerpt', ''),
             NoticeKind::PostNote => data_get($data, 'note', ''),
             NoticeKind::ChannelDisconnected, NoticeKind::PostsAtRisk, NoticeKind::ChannelConnected => __("socialhq.notices.kinds.{$notice->kind->value}.body"),
+            NoticeKind::RoleChanged, NoticeKind::WorkspaceAdded, NoticeKind::WorkspaceRemoved => filled(data_get($data, 'actor'))
+                ? __("socialhq.notices.kinds.{$notice->kind->value}.body", ['actor' => (string) data_get($data, 'actor')])
+                : '',
+            NoticeKind::AutomationPaused => __(sprintf('socialhq.notices.kinds.automation_paused.body.%s_%s', data_get($data, 'automation', 'repeat'), data_get($data, 'reason', 'role'))),
             default => data_get($data, 'excerpt', ''),
         };
     }
@@ -87,6 +97,10 @@ class NoticePresenter
             NoticeKind::PostsAtRisk => [self::action('review', route('app.workspace.channels'))],
             NoticeKind::ApprovalRequested => $hasPost ? [self::action('review', route('socialhq.inbox'))] : [],
             NoticeKind::PostApproved, NoticeKind::PostRejected, NoticeKind::PostNote => $openPost,
+            NoticeKind::RoleChanged, NoticeKind::WorkspaceAdded, NoticeKind::WorkspaceRemoved => [],
+            NoticeKind::AutomationPaused => filled(data_get($notice->data, 'repurpose_id'))
+                ? [self::action('open_repurpose', route('app.repurposes.show', (string) data_get($notice->data, 'repurpose_id')))]
+                : $openPost,
         };
     }
 

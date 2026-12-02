@@ -30,7 +30,8 @@ class ListDiscordChannelsTool extends Tool
 
     public function handle(Request $request): Response|ResponseFactory
     {
-        $workspace = $this->authorizeCurrentWorkspace($request, 'view');
+        // Social HQ (roles audit R-6): a composer lookup, "Write posts" as on the web and the API.
+        $workspace = $this->authorizeCurrentWorkspace($request, 'createPost');
 
         if (! $workspace instanceof Workspace) {
             return $workspace;

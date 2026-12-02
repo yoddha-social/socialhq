@@ -6,12 +6,13 @@ import ProfileController from '@/actions/App/Http/Controllers/App/Settings/Profi
 import type { PasswordRequirement } from '@/components/auth/PasswordRequirements.vue';
 import DeleteUser from '@/components/DeleteUser.vue';
 import PhotoUpload from '@/components/PhotoUpload.vue';
-import ProfileLoginSettings from '@/components/settings/profile/ProfileLoginSettings.vue';
 import type { ConnectedAccount } from '@/components/settings/profile/ProfileLoginSettings.vue';
-import ProfileSessions from '@/components/settings/profile/ProfileSessions.vue';
+import ProfileLoginSettings from '@/components/settings/profile/ProfileLoginSettings.vue';
 import type { Session } from '@/components/settings/profile/ProfileSessions.vue';
+import ProfileSessions from '@/components/settings/profile/ProfileSessions.vue';
 import SettingsField from '@/components/settings/SettingsField.vue';
 import SettingsSection from '@/components/settings/SettingsSection.vue';
+import YourRoleCard from '@/components/socialhq/roles/YourRoleCard.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
@@ -80,6 +81,9 @@ const selectTab = (value: string | number): void => {
             </TabsList>
 
             <TabsContent value="profile" class="flex flex-col gap-10">
+                <!-- Social HQ: your role here, read-only (roles audit UX-1). -->
+                <YourRoleCard />
+
                 <SettingsSection
                     :title="$t('settings.profile.photo_heading')"
                     :description="$t('settings.profile.photo_description')"
@@ -115,7 +119,9 @@ const selectTab = (value: string | number): void => {
                                 name="name"
                                 :default-value="user.name"
                                 autocomplete="name"
-                                :placeholder="$t('settings.profile.name_placeholder')"
+                                :placeholder="
+                                    $t('settings.profile.name_placeholder')
+                                "
                             />
                         </SettingsField>
 
@@ -130,7 +136,9 @@ const selectTab = (value: string | number): void => {
                                 name="email"
                                 :default-value="user.email"
                                 autocomplete="username"
-                                :placeholder="$t('settings.profile.email_placeholder')"
+                                :placeholder="
+                                    $t('settings.profile.email_placeholder')
+                                "
                             />
                         </SettingsField>
 
@@ -145,7 +153,11 @@ const selectTab = (value: string | number): void => {
                                     as="button"
                                     class="cursor-pointer text-primary-text underline underline-offset-4 transition-control hover:text-primary-text-hover"
                                 >
-                                    {{ $t('settings.profile.resend_verification') }}
+                                    {{
+                                        $t(
+                                            'settings.profile.resend_verification',
+                                        )
+                                    }}
                                 </Link>
                             </p>
                         </div>

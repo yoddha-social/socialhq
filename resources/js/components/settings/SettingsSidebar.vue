@@ -20,7 +20,11 @@ import {
     SidebarMenuSubItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useActiveUrl } from '@/composables/useActiveUrl';
 import { useSettingsNavigation } from '@/composables/useSettingsNavigation';
 
@@ -33,12 +37,14 @@ const exactMatchItems = ['general', 'profile', 'account'];
 
 <template>
     <Sidebar collapsible="icon" data-testid="settings-sidebar">
-        <SidebarHeader class="px-6 pt-6 pb-0 group-data-[collapsible=icon]:px-2.5 group-data-[collapsible=icon]:pt-4">
+        <SidebarHeader
+            class="px-6 pt-6 pb-0 group-data-[collapsible=icon]:px-2.5 group-data-[collapsible=icon]:pt-4"
+        >
             <Tooltip>
                 <TooltipTrigger as-child>
                     <Link
                         :href="postsIndex.url()"
-                        class="group/back -mx-2 -my-1.5 flex h-9 items-center gap-2 rounded-lg px-2 text-sidebar-foreground outline-hidden transition-control hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:translate-y-px group-data-[collapsible=icon]:m-0 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+                        class="group/back -mx-2 -my-1.5 flex h-9 items-center gap-2 rounded-lg px-2 text-sidebar-foreground outline-hidden transition-control group-data-[collapsible=icon]:m-0 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:translate-y-px"
                         data-testid="settings-back"
                     >
                         <span
@@ -46,7 +52,9 @@ const exactMatchItems = ['general', 'profile', 'account'];
                         >
                             <IconArrowLeft class="size-4" />
                         </span>
-                        <h3 class="text-base leading-5 font-semibold group-data-[collapsible=icon]:sr-only">
+                        <h3
+                            class="text-base leading-5 font-semibold group-data-[collapsible=icon]:sr-only"
+                        >
                             {{ $t('settings.sidebar.back') }}
                         </h3>
                     </Link>
@@ -61,19 +69,32 @@ const exactMatchItems = ['general', 'profile', 'account'];
             </Tooltip>
         </SidebarHeader>
 
-        <SidebarContent class="gap-6 px-3 pt-6 pb-4 group-data-[collapsible=icon]:gap-4 group-data-[collapsible=icon]:px-2.5">
-            <SidebarGroup
-                v-for="group in groups"
-                :key="group.key"
-                class="p-0"
-            >
-                <SidebarGroupLabel class="pl-3 group-data-[collapsible=icon]:hidden">{{ group.label }}</SidebarGroupLabel>
+        <SidebarContent
+            class="gap-6 px-3 pt-6 pb-4 group-data-[collapsible=icon]:gap-4 group-data-[collapsible=icon]:px-2.5"
+        >
+            <SidebarGroup v-for="group in groups" :key="group.key" class="p-0">
+                <SidebarGroupLabel
+                    class="pl-3 group-data-[collapsible=icon]:hidden"
+                    >{{ group.label }}</SidebarGroupLabel
+                >
                 <SidebarMenu>
-                    <SidebarMenuItem v-for="item in group.items" :key="item.name">
+                    <SidebarMenuItem
+                        v-for="item in group.items"
+                        :key="item.name"
+                    >
                         <SidebarMenuButton
                             as-child
                             class="ps-2 pe-3 font-medium text-muted-foreground data-[active=true]:text-sidebar-foreground data-[active=true]:[&>svg]:text-sidebar-foreground"
-                            :is-active="urlIsActive(item.href, { exact: exactMatchItems.includes(item.name) || Boolean(item.children?.length) })"
+                            :is-active="
+                                urlIsActive(item.href, {
+                                    exact:
+                                        exactMatchItems.includes(item.name) ||
+                                        Boolean(item.children?.length),
+                                }) ||
+                                (item.alsoActive ?? []).some((href) =>
+                                    urlIsActive(href),
+                                )
+                            "
                             :tooltip="item.title"
                         >
                             <Link
@@ -92,11 +113,18 @@ const exactMatchItems = ['general', 'profile', 'account'];
                         </SidebarMenuBadge>
                         <!-- Social HQ: sub-pages of an item (Settings › AI › Usage). -->
                         <SidebarMenuSub v-if="item.children?.length">
-                            <SidebarMenuSubItem v-for="child in item.children" :key="child.name">
+                            <SidebarMenuSubItem
+                                v-for="child in item.children"
+                                :key="child.name"
+                            >
                                 <SidebarMenuSubButton
                                     as-child
                                     class="text-muted-foreground data-[active=true]:text-sidebar-foreground"
-                                    :is-active="urlIsActive(child.href, { exact: true })"
+                                    :is-active="
+                                        urlIsActive(child.href, {
+                                            exact: child.exact ?? true,
+                                        })
+                                    "
                                 >
                                     <Link
                                         :href="child.href"

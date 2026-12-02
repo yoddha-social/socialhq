@@ -9,10 +9,18 @@ import type {
     TimeFormat,
     WeekStart,
 } from '@/preferences';
-import type { ScrollChangelogEntries, SharedChangelog } from '@/types/changelog';
+import type {
+    ScrollChangelogEntries,
+    SharedChangelog,
+} from '@/types/changelog';
 import type { AuthPlan, Features, PlanOption } from '@/types/plan';
 
-export type { AuthPlan, BillingInterval, Features, PlanOption } from '@/types/plan';
+export type {
+    AuthPlan,
+    BillingInterval,
+    Features,
+    PlanOption,
+} from '@/types/plan';
 export type { WelcomeStep } from '@/types/welcome';
 
 export interface Workspace {
@@ -22,13 +30,50 @@ export interface Workspace {
     is_owner?: boolean;
     is_admin?: boolean;
     requires_approval?: boolean;
+    /** Social HQ: the member's role here (null for the owner and memberships without one). */
+    role?: WorkspaceRoleSummary | null;
+    /** Social HQ: what the role grants here (App\SocialHq\Access\Permission keys). */
+    permissions?: WorkspacePermission[];
     [key: string]: unknown;
+}
+
+export type WorkspacePermission =
+    | 'posts.create'
+    | 'posts.publish'
+    | 'posts.approve'
+    | 'repurpose.manage'
+    | 'plan.manage'
+    | 'plan.copy'
+    | 'plan.creative'
+    | 'plan.approve'
+    | 'comment'
+    | 'brand.edit'
+    | 'ai.use'
+    | 'channels.manage'
+    | 'channels.disconnect'
+    | 'team.manage'
+    | 'workspace.settings'
+    | 'api_keys.manage'
+    | 'webhooks.manage';
+
+export interface WorkspaceRoleSummary {
+    id: string;
+    key: string | null;
+    name: string;
+    /** What the role does in a sentence; null when none is true (a changed built-in role) or written. */
+    description?: string | null;
+    built_in?: boolean;
+    changed?: boolean;
+    /** Only where it isn't the access's own (the invite page). */
+    permissions?: WorkspacePermission[];
 }
 
 export interface AuthAccount {
     id: string;
     name: string;
     created_at: string | null;
+    /** Social HQ: the account owner, who changes roles. */
+    owner?: { id: string; name: string } | null;
 }
 
 export interface Auth {

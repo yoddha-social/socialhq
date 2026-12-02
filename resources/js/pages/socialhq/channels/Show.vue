@@ -38,6 +38,7 @@ import { Button } from '@/components/ui/button';
 import { useConnectChannelDialog } from '@/composables/useConnectChannelDialog';
 import { useNetworkConnect } from '@/composables/useNetworkConnect';
 import { getPlatformLabel } from '@/composables/usePlatformLogo';
+import { useWorkspaceAbilities } from '@/composables/useWorkspaceAbilities';
 import date from '@/date';
 import dayjs from '@/dayjs';
 import { activeLocale } from '@/language';
@@ -345,6 +346,8 @@ const platforms = computed<AvailablePlatform[]>(
 );
 const { openAt } = useConnectChannelDialog();
 const { startConnect, instagramMethods } = useNetworkConnect(platforms);
+// Social HQ (roles audit R-9): only roles with "Disconnect channels" see the button.
+const { canDisconnectChannels } = useWorkspaceAbilities();
 
 const lost = computed(() => isConnectionLost(props.channel));
 const networkLabel = computed(() => getPlatformLabel(props.channel.platform));
@@ -893,12 +896,15 @@ const composeUrl = computed(() =>
                         :icon="IconPlugX"
                         :title="$t('socialhq.channels.disconnect.title')"
                         :description="
-                            $t('socialhq.channels.disconnect.description')
+                            canDisconnectChannels
+                                ? $t('socialhq.channels.disconnect.description')
+                                : $t('socialhq.channels.disconnect.who_can')
                         "
                         danger
                         testid="channel-row-disconnect"
                     >
                         <Button
+                            v-if="canDisconnectChannels"
                             variant="outline"
                             class="border-destructive/30 text-destructive-text hover:bg-destructive/10 hover:text-destructive-text"
                             data-testid="channel-disconnect"

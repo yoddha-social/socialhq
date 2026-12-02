@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useHttp } from '@inertiajs/vue3';
+import { Link, useHttp, usePage } from '@inertiajs/vue3';
 import {
     IconExternalLink,
     IconPencil,
@@ -13,6 +13,7 @@ import { show as showPostGroup } from '@/actions/App/Http/Controllers/App/PostGr
 import ChannelAvatar from '@/components/ChannelAvatar.vue';
 import MediaLightbox from '@/components/media/MediaLightbox.vue';
 import PlatformBrandIcon from '@/components/PlatformBrandIcon.vue';
+import PostNotesPanel from '@/components/posts/editor/PostNotesPanel.vue';
 import ThreadView from '@/components/posts/ThreadView.vue';
 import PostCardLabels from '@/components/publish/PostCardLabels.vue';
 import PostCardMenu from '@/components/publish/PostCardMenu.vue';
@@ -29,10 +30,13 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
-    getPlatformLabel,
-} from '@/composables/usePlatformLogo';
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { getPlatformLabel } from '@/composables/usePlatformLogo';
 import { schedulePostCard } from '@/composables/usePostCardActions';
 import { getPostStatusConfig } from '@/composables/usePostStatus';
 import { useWorkspaceAbilities } from '@/composables/useWorkspaceAbilities';
@@ -60,7 +64,24 @@ const emit = defineEmits<{
 
 const open = defineModel<boolean>('open', { required: true });
 
-const { canPublishDirectly } = useWorkspaceAbilities();
+const { canCreatePost, canPublishDirectly } = useWorkspaceAbilities();
+
+// Social HQ (roles audit UX-21): the post's notes and its plan item in the window too.
+const page = usePage();
+const authUserId = computed(() => String(page.props.auth?.user?.id ?? ''));
+const showNotes = computed(
+    () =>
+        current.value.status !== PostStatus.Publishing &&
+        authUserId.value !== '',
+);
+
+// The window opens on its title, not on the notes box, which would open a
+// phone's keyboard before anyone asked to write.
+const titleElement = ref<{ $el: HTMLElement } | null>(null);
+const focusTitle = (event: Event): void => {
+    event.preventDefault();
+    titleElement.value?.$el.focus();
+};
 
 const http = useHttp<Record<string, never>, PostCard[]>({});
 const group = ref<PostCard[] | null>(null);
@@ -82,18 +103,22 @@ const loadGroup = async (): Promise<void> => {
 
 const isGrouped = computed(() => (props.post.group_posts_count ?? 0) > 1);
 
-watch(open, (value) => {
-    if (!value) {
-        return;
-    }
+watch(
+    open,
+    (value) => {
+        if (!value) {
+            return;
+        }
 
-    selectedId.value = props.post.id;
-    group.value = null;
+        selectedId.value = props.post.id;
+        group.value = null;
 
-    if (isGrouped.value) {
-        loadGroup();
-    }
-}, { immediate: true });
+        if (isGrouped.value) {
+            loadGroup();
+        }
+    },
+    { immediate: true },
+);
 
 watch(
     () => props.post,
@@ -246,19 +271,19 @@ const siblingMoment = (sibling: PostCard): string | null => {
           )
         : null;
 };
-
 </script>
 
 <template>
     <Dialog v-model:open="open">
         <DialogContent
             class="gap-0 p-0 sm:overflow-hidden"
-            :class="
-                isGrouped ? 'sm:max-w-4xl' : 'sm:max-w-xl'
-            "
+            :class="isGrouped ? 'sm:max-w-4xl' : 'sm:max-w-xl'"
             :data-testid="`post-details-${testKey}`"
+            @open-auto-focus="focusTitle"
         >
-            <div class="flex min-h-0 min-w-0 flex-col sm:max-h-[85dvh] sm:flex-row">
+            <div
+                class="flex min-h-0 min-w-0 flex-col sm:max-h-[85dvh] sm:flex-row"
+            >
                 <aside
                     v-if="showRail"
                     class="flex shrink-0 flex-col gap-2 border-b border-border p-4 sm:w-64 sm:overflow-y-auto sm:border-e sm:border-b-0"
@@ -277,7 +302,9 @@ const siblingMoment = (sibling: PostCard): string | null => {
                         type="button"
                         class="flex items-center gap-3 rounded-lg p-2 text-start transition-control hover:bg-secondary"
                         :class="sibling.id === current.id ? 'bg-secondary' : ''"
-                        :aria-current="sibling.id === current.id ? 'true' : undefined"
+                        :aria-current="
+                            sibling.id === current.id ? 'true' : undefined
+                        "
                         :data-testid="`post-details-rail-item-${sibling.id}`"
                         @click="selectSibling(sibling.id)"
                     >
@@ -306,10 +333,17 @@ const siblingMoment = (sibling: PostCard): string | null => {
                                 :data-status="sibling.status"
                             >
                                 <component
-                                    :is="getPostStatusConfig(sibling.status).icon"
-                                    :class="getPostStatusConfig(sibling.status).iconClass"
+                                    :is="
+                                        getPostStatusConfig(sibling.status).icon
+                                    "
+                                    :class="
+                                        getPostStatusConfig(sibling.status)
+                                            .iconClass
+                                    "
                                     class="size-3.5 shrink-0"
-                                    :aria-label="$t(`posts.status.${sibling.status}`)"
+                                    :aria-label="
+                                        $t(`posts.status.${sibling.status}`)
+                                    "
                                 />
                                 {{
                                     siblingMoment(sibling) ??
@@ -334,7 +368,12 @@ const siblingMoment = (sibling: PostCard): string | null => {
                     :data-testid="`post-details-body-${testKey}`"
                 >
                     <DialogHeader class="pe-8">
-                        <DialogTitle>{{ $t('posts.show.title') }}</DialogTitle>
+                        <DialogTitle
+                            ref="titleElement"
+                            tabindex="-1"
+                            class="outline-none"
+                            >{{ $t('posts.show.title') }}</DialogTitle
+                        >
                         <DialogDescription
                             class="flex flex-wrap items-center gap-2"
                             as="div"
@@ -422,37 +461,38 @@ const siblingMoment = (sibling: PostCard): string | null => {
                         @open-media="openMediaPreview"
                     />
                     <template v-else>
-                    <div class="flex flex-col items-start gap-1">
-                        <p
-                            ref="textElement"
-                            class="w-full text-sm break-words whitespace-pre-line"
-                            :class="[
-                                content ? 'text-foreground' : 'text-muted-foreground',
-                                textExpanded ? '' : 'line-clamp-6',
-                            ]"
-                            :data-testid="`post-details-text-${currentKey}`"
-                        >
-                            {{ content || $t('calendar.no_content') }}
-                        </p>
-                        <button
-                            v-if="textClamped && !textExpanded"
-                            type="button"
-                            class="text-sm font-medium text-muted-foreground hover:text-foreground"
-                            :data-testid="`post-details-see-more-${currentKey}`"
-                            @click="expandText"
-                        >
-                            {{ $t('posts.composer.preview.see_more') }}
-                        </button>
-                    </div>
+                        <div class="flex flex-col items-start gap-1">
+                            <p
+                                ref="textElement"
+                                class="w-full text-sm break-words whitespace-pre-line"
+                                :class="[
+                                    content
+                                        ? 'text-foreground'
+                                        : 'text-muted-foreground',
+                                    textExpanded ? '' : 'line-clamp-6',
+                                ]"
+                                :data-testid="`post-details-text-${currentKey}`"
+                            >
+                                {{ content || $t('calendar.no_content') }}
+                            </p>
+                            <button
+                                v-if="textClamped && !textExpanded"
+                                type="button"
+                                class="text-sm font-medium text-muted-foreground hover:text-foreground"
+                                :data-testid="`post-details-see-more-${currentKey}`"
+                                @click="expandText"
+                            >
+                                {{ $t('posts.composer.preview.see_more') }}
+                            </button>
+                        </div>
 
-                    <PostDetailsMedia
-                        v-if="media.length"
-                        :items="media"
-                        :test-key="currentKey"
-                        @open="openMediaPreview(media, $event)"
-                    />
+                        <PostDetailsMedia
+                            v-if="media.length"
+                            :items="media"
+                            :test-key="currentKey"
+                            @open="openMediaPreview(media, $event)"
+                        />
                     </template>
-
 
                     <PostCardLabels
                         :key="current.id"
@@ -460,6 +500,19 @@ const siblingMoment = (sibling: PostCard): string | null => {
                         :labels="current.labels ?? []"
                         :test-key="`details-${currentKey}`"
                     />
+
+                    <!-- Social HQ: the plan item it was made from (roles audit UX-21). -->
+                    <Link
+                        v-if="current.plan_item"
+                        :href="current.plan_item.url"
+                        class="w-fit text-sm font-medium text-primary-text underline-offset-4 hover:underline"
+                        :data-testid="`post-details-plan-item-${currentKey}`"
+                        >{{
+                            $t('socialhq.post_card.from_plan', {
+                                title: current.plan_item.title,
+                            })
+                        }}</Link
+                    >
 
                     <PostMetricsBand
                         v-if="metricsDetail"
@@ -469,6 +522,23 @@ const siblingMoment = (sibling: PostCard): string | null => {
                         :metrics-test-id="`post-details-metrics-${currentKey}`"
                         :insights-test-id="`post-details-insights-${currentKey}`"
                     />
+
+                    <!-- Social HQ: notes, read by everyone, written by roles that comment (roles audit UX-21). -->
+                    <section
+                        v-if="showNotes"
+                        class="flex flex-col gap-2 border-t border-border pt-4"
+                        :data-testid="`post-details-notes-${currentKey}`"
+                    >
+                        <h3 class="text-sm font-medium text-foreground">
+                            {{ $t('notes.title') }}
+                        </h3>
+                        <PostNotesPanel
+                            :key="current.id"
+                            :post-id="current.id"
+                            :current-user-id="authUserId"
+                            :aria-label="$t('notes.title')"
+                        />
+                    </section>
 
                     <DialogFooter
                         class="sm:justify-between"
@@ -494,21 +564,41 @@ const siblingMoment = (sibling: PostCard): string | null => {
                                             class="inline-flex cursor-default items-center gap-1"
                                             :data-testid="`post-details-published-via-${currentKey}`"
                                         >
-                                            {{ $t('posts.publish.published_via') }}
+                                            {{
+                                                $t(
+                                                    'posts.publish.published_via',
+                                                )
+                                            }}
                                             <PlatformBrandIcon
                                                 :platform="channel.platform"
                                                 :data-testid="`post-details-published-via-icon-${currentKey}`"
                                             />
-                                            <template v-if="channel.platform !== Platform.X">
-                                                {{ getPlatformLabel(channel.platform) }}
+                                            <template
+                                                v-if="
+                                                    channel.platform !==
+                                                    Platform.X
+                                                "
+                                            >
+                                                {{
+                                                    getPlatformLabel(
+                                                        channel.platform,
+                                                    )
+                                                }}
                                             </template>
                                         </span>
                                     </TooltipTrigger>
-                                    <TooltipContent :data-testid="`post-details-published-via-tooltip-${currentKey}`">
+                                    <TooltipContent
+                                        :data-testid="`post-details-published-via-tooltip-${currentKey}`"
+                                    >
                                         {{
-                                            $t('posts.publish.published_directly_from', {
-                                                network: getPlatformLabel(channel.platform),
-                                            })
+                                            $t(
+                                                'posts.publish.published_directly_from',
+                                                {
+                                                    network: getPlatformLabel(
+                                                        channel.platform,
+                                                    ),
+                                                },
+                                            )
                                         }}
                                     </TooltipContent>
                                 </Tooltip>
@@ -519,7 +609,9 @@ const siblingMoment = (sibling: PostCard): string | null => {
                                 >{{
                                     $t('posts.publish.created_by', {
                                         name: current.user.name,
-                                        when: date.diffForHumans(current.created_at),
+                                        when: date.diffForHumans(
+                                            current.created_at,
+                                        ),
                                     })
                                 }}</span
                             >
@@ -547,13 +639,15 @@ const siblingMoment = (sibling: PostCard): string | null => {
                                 "
                                 variant="outline"
                                 :data-testid="`post-details-publish-now-${currentKey}`"
-                                @click="schedulePostCard(current.id, 'publish_now')"
+                                @click="
+                                    schedulePostCard(current.id, 'publish_now')
+                                "
                             >
                                 <IconSend class="size-4" />
                                 {{ $t('posts.publish.actions.publish_now') }}
                             </Button>
                             <Button
-                                v-if="isEditable"
+                                v-if="isEditable && canCreatePost"
                                 variant="outline"
                                 size="icon"
                                 :aria-label="$t('posts.publish.actions.edit')"
@@ -562,12 +656,16 @@ const siblingMoment = (sibling: PostCard): string | null => {
                             >
                                 <IconPencil class="size-4" />
                             </Button>
+                            <!-- Its actions write posts: a read-only role sees the post only. -->
                             <PostCardMenu
+                                v-if="canCreatePost"
                                 :post="current"
                                 :test-key="`details-${currentKey}`"
                                 :movable="false"
                                 :details="false"
-                                @select="(action) => emit('select', action, current)"
+                                @select="
+                                    (action) => emit('select', action, current)
+                                "
                             />
                         </div>
                     </DialogFooter>

@@ -50,7 +50,9 @@ export interface UnavailablePostMetrics {
     reason: string | null;
 }
 
-export type PostCardMetrics = PublicationAnalyticsDetail | UnavailablePostMetrics;
+export type PostCardMetrics =
+    | PublicationAnalyticsDetail
+    | UnavailablePostMetrics;
 
 export interface PostCardFailure {
     category?: string | null;
@@ -77,6 +79,9 @@ export interface PostCard {
     scheduled_at: string | null;
     schedule_mode?: ScheduleModeValue | null;
     approval_requested_at?: string | null;
+    /** Who asked for approval (falls back to the author, `user_id`). */
+    approval_requested_by?: string | null;
+    user_id?: string | null;
     approval_queue_position?: QueuePositionValue | null;
     approved_at?: string | null;
     post_group_id?: string | null;
@@ -132,7 +137,11 @@ export interface ScrollPostCards {
 
 export type PostCardMove = 'top' | 'up' | 'down';
 
-export type PostScheduleAction = 'draft' | 'publish_now' | 'queue_next' | 'queue_top';
+export type PostScheduleAction =
+    | 'draft'
+    | 'publish_now'
+    | 'queue_next'
+    | 'queue_top';
 
 export type PostCardMenuAction =
     | 'publish_now'

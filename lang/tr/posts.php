@@ -1004,7 +1004,7 @@ return [
             'queue_setup' => [
                 'title' => 'Bu kanalın kuyruğunu henüz ayarlamadın',
                 'body' => 'Kuyruğa gönderi eklemek için kanalın paylaşım saatlerini belirle. Kuyruktaki her gönderi bir sonraki boş saatte yayınlanır.',
-                'body_member' => 'Kuyruğa gönderi eklemek için bir workspace yöneticisinin bu kanalın paylaşım saatlerini belirlemesi gerekiyor.',
+                'body_member' => 'Kuyruğa gönderi eklemek için kanalları yöneten birinin bu kanalın paylaşım saatlerini belirlemesi gerekiyor.',
                 'not_now' => 'Şimdi değil',
                 'action' => 'Saatleri ayarla',
             ],

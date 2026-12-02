@@ -168,7 +168,9 @@ class PostController extends Controller
             ]);
         }
 
-        if (PostStatusRules::blocksEditing($post) || ! $this->canOpenComposer($post)) {
+        // Social HQ (roles review B1): someone whose role can't change the post
+        // reads it in its details window instead of meeting an error page.
+        if (PostStatusRules::blocksEditing($post) || ! $this->canOpenComposer($post) || ! $request->user()->can('update', $post)) {
             return redirect()->route('app.posts.index', ['post' => $post->id]);
         }
 

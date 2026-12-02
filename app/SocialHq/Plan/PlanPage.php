@@ -9,6 +9,7 @@ use App\Models\Post;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\Workspace;
+use App\SocialHq\Access\AiAccess;
 use App\SocialHq\Ai\AiRouter;
 use App\SocialHq\Ai\AiTask;
 use App\SocialHq\Events\EventGroup;
@@ -17,7 +18,6 @@ use App\SocialHq\Inbox\WaitingForYou;
 use App\SocialHq\Knowledge\Audience\Audience;
 use App\SocialHq\Knowledge\Audience\AudienceCountries;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
 /**
@@ -35,8 +35,10 @@ final class PlanPage
         $profile = PlanOptions::profile($workspace);
         $channels = PlanOptions::channels($workspace);
         $abilities = PlanAccess::abilities($user, $workspace);
-        $aiAvailable = AiRouter::isAvailable(AiTask::Structured) && Gate::forUser($user)->allows('useAi', $workspace->account);
+        $aiAvailable = AiRouter::isAvailable(AiTask::Structured) && AiAccess::allows($user, $workspace);
         $movesNeedApproval = ItemPosts::movesNeedApproval($workspace, $user);
+
+        $owners = PlanOptions::owners($workspace)->pluck('id')->all();
 
         return [
             'month' => PlanMonth::key($month),
@@ -64,15 +66,23 @@ final class PlanPage
                 ->all(),
             // Not 'channels': that name is the sidebar's shared prop.
             'planChannels' => $channels->map(fn (SocialAccount $channel): array => self::channel($channel))->all(),
-            'owners' => PlanOptions::owners($workspace)->map(fn (User $person): array => [
+            // Everyone, so cards name an owner who can't own items any more;
+            // the owner picker offers only those who write copy (can_own).
+            'owners' => PlanOptions::people($workspace)->map(fn (User $person): array => [
                 'id' => $person->id,
                 'name' => $person->name,
                 'photo_url' => $person->photo_url,
+                'can_own' => in_array($person->id, $owners, true),
             ])->all(),
             'pillars' => PlanOptions::pillars($profile),
             'cadence' => PlanOptions::cadence($profile, $channels),
             'creatives' => array_map(fn (CreativeKind $kind): string => $kind->value, CreativeKind::cases()),
-            'abilities' => [...$abilities, 'canGenerate' => $abilities['canWork'] && $aiAvailable],
+            'abilities' => [
+                ...$abilities,
+                'canGenerate' => $abilities['canManage'] && $aiAvailable,
+                // Approving would be approving their own plan (OwnWork, owner decision 2026-12-01).
+                'ownPlan' => $plan !== null && OwnWork::isOwnPlan($plan, $user) && ! OwnWork::exempt($user, $workspace),
+            ],
             'ai' => ['available' => $aiAvailable, 'hourlyLimit' => PlanGenerationController::HOURLY_LIMIT],
             // Posting times are written in the main audience zone and shown in the viewer's too.
             'audience' => [

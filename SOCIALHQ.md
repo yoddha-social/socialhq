@@ -197,7 +197,7 @@ TryPost's four agents carry it too (PATCHES.md row 15). Code:
 Each workspace (one brand) has a brand profile (what the brand is, audience,
 voice and tone, words to use and to avoid) and knowledge entries (products,
 projects, past campaigns, facts), under Settings › Content › Brand knowledge.
-Members who can post read it; workspace admins change it. Code:
+Every member reads it; roles with "Edit brand knowledge" change it. Code:
 `app/SocialHq/Knowledge/`.
 
 `BrandKnowledge::forPrompt($workspace)` builds the block every AI feature
@@ -465,9 +465,13 @@ The month's content, from idea to post. One workspace is one brand. Code:
 `app/SocialHq/{Events,Plan,Production}/`, pages in
 `resources/js/pages/socialhq/plan/`, routes in `routes/socialhq/*.php`
 (`socialhq.plan.*`), copy in `lang/en/socialhq_{plan,events,production}.php`.
-Who may do what is `App\SocialHq\Plan\PlanAccess`: anyone who may create posts
-works on plans, copy and briefs; approving (a plan, copy, a creative, an event
-date) follows TryPost's `approvePosts`, so it matches who approves posts.
+Who may do what is `App\SocialHq\Plan\PlanAccess`, from the person's role (see
+"Roles and access"): "Manage the plan" adds, moves, assigns and drops items;
+"Write copy" writes the copy of the items the person owns, and "Work on
+creatives" works on the briefs assigned to them (with "Manage the plan", every
+item's); "Approve plan work" approves a plan, copy, a creative or an event date
+(never an agent). A refusal says which: the role doesn't do that work, or the
+item isn't theirs (`PlanAccess::refusalOn()`), and names who changes roles.
 
 - **Events** (`/socialhq/plan/events`). Dated festivals, holidays and days,
   shared by the account's brands or for one brand only. "Import official dates"
@@ -745,8 +749,9 @@ The vision gate, which fails closed:
    other brands' logos, fake documents, sexual or violent content and the
    like, and says why. If the check can't run, nothing is generated.
 3. Limits: 20 per person per hour, 100 per workspace per day (env).
-4. Only people who can create posts in the workspace can use it, and posts
-   with AI graphics still go through approvals.
+4. Only roles with "Use AI" and "Write posts" can use it (the graphic
+   arrives through the media import), and posts with AI graphics still go
+   through approvals.
 5. Every attempt is logged in `shq_ai_graphics`: who, prompt, provider,
    status (generated, blocked, failed) and reason.
 
@@ -904,16 +909,175 @@ schedule" (or "…add to queue", "…publish now"), since saving approves it
   its place in the series; "Don't repeat" (`null`) stops it; a save without the key
   changes nothing.
 
+## Roles and access
+
+What a member may do in a workspace is their role there (owner request
+2026-11-23; reworked after the roles audit of 2026-12-01,
+`research/ROLES-AUDIT-2026-12-01.md` at the workspace root, owner verdict "all
+as suggested"; code `app/SocialHq/Access/` and `app/SocialHq/Members/`, copy
+`lang/en/socialhq_roles.php` and `socialhq_members.php`, the decided screens
+in `research/mockups/postqueen-ui/roles.html`).
+
+- **Permissions** (`Permission`): 17 switches in six groups, each one check
+  in the app:
+  - posts: `posts.create` (Write posts), `posts.publish` (Publish without
+    approval, needs Write), `posts.approve` (Approve posts, needs nothing),
+    `repurpose.manage` (needs Publish);
+  - planning: `plan.manage` (Manage the plan), `plan.copy` (Write copy),
+    `plan.creative` (Work on creatives), `plan.approve` (Approve plan work).
+    "Manage the plan" widens copy and creative work to every item but
+    doesn't grant either;
+  - comments: `comment`;
+  - content: `brand.edit`, `ai.use`;
+  - workspace: `channels.manage`, `channels.disconnect` (needs Manage
+    channels; a disconnect deletes the channel's posts and Insights history,
+    so by default only Admin has it), `team.manage`, `workspace.settings`;
+  - integrations: `api_keys.manage`, `webhooks.manage`.
+
+  A set that breaks `Permission::needs()` is refused, never fixed up. Seeing
+  the workspace (calendar, posts, the plan, the ideas board, insights, brand
+  knowledge) comes with membership.
+- **Owner only**, never a permission: changing roles, company AI, creating
+  and deleting workspaces, billing. Refusals name the owner ("Sita Maharjan,
+  the account owner, can change your role.", `WhoChangesRoles`; on the
+  client `whoChangesRoles()` from `auth.account.owner`).
+- **Roles** (`shq_roles`, per company): six built-in ones created with the
+  company (`BuiltInRole`, `Roles::ensureBuiltIns()`):
+  - Admin: everything, fixed.
+  - Manager: posts, approvals, repurposes, the whole plan, brand, AI, managing
+    channels. Not disconnecting, members, settings, keys or webhooks.
+  - Editor: writes the copy of their own items and posts that wait for
+    approval; comments, AI.
+  - Designer: the briefs assigned to them, comments, AI.
+  - Approver: approves posts and plan work, comments; writes and publishes
+    nothing.
+  - Viewer: reads and comments.
+
+  The owner changes the switches of every built-in role but Admin; "Reset
+  to default" puts them back. A changed built-in role loses its fixed
+  sentence: pages write one from its switches (`RoleResource::described()`,
+  `roleLineKeys()`). Built-in roles keep their name and can't be deleted.
+  The owner adds up to 30 custom roles (name up to 40 characters, unique in
+  the company whatever its case and never a built-in name; description up to
+  160). Deleting a role in use moves its memberships and pending invites to
+  another role first (`move_to`); the dialog shows each person's open work.
+  "Duplicate" copies any role into a custom one.
+- **Your role:** every page shares the member's role with its sentence, and
+  the owner's name (`auth.currentWorkspace.role`, `auth.account.owner`).
+  The workspace menu shows "Your role" and who changes it; Settings ›
+  Profile has a read-only "Your role in <brand>" card with "In short".
+- **Pages** (Settings › Members › Roles, `RoleController`, `RolePage`): the
+  list, one role with its switches, and the compare table, for whoever may
+  give roles in the workspace. Changes (`socialhq.roles.store|update|duplicate|destroy`)
+  are the owner's, never through an agent. Switching one on turns on what it
+  needs, and off what needs it, and says so (also to screen readers). The
+  editor asks before leaving with unsaved switches
+  (`composables/useUnsavedWorkGuard.ts`, shared with the plan item page) and
+  says how many API keys pause when "Manage API keys" goes off.
+- **Members** (`user_workspace.shq_role_id`, per workspace, so one person can
+  be Editor in one brand and Manager in another). Nobody hands out more
+  access than they hold (`MemberRoles`): giving a role needs all its
+  permissions, changing or removing a member all of theirs; nobody changes
+  their own role or the owner's. Removing someone from their last workspace of
+  the company deletes their account, so only the owner or an Admin does that
+  (`MemberRemoval`, owner decision 2026-12-01); the remove dialog says so. Before a role change, a removal or a role
+  delete, the dialog shows the work the person holds there
+  (`MemberWork`: open items they own, briefs assigned, posts they asked
+  approval for or could approve, live API keys, other workspaces), with
+  links to reassign it. Plan managers see a brief whose assignee left or
+  can't work on creatives marked "Assigned to someone who can't work on it",
+  on the board and on the item page.
+- **Role-less memberships** (rows from before roles, or written by code that
+  only sets flags): an admin flag is Admin, anything else the company's
+  Editor role as the owner set it (`WorkspaceAccess`; R-29).
+  `SOCIALHQ_MEMBERS_ALWAYS_REVIEWED` is read only by the upgrade
+  migrations, no longer at runtime.
+- **Mirrors:** `is_admin` and `requires_approval` stay on memberships and
+  invites, written from the role by `Roles` whenever a role is given or
+  changed, so code that reads them (TryPost's API, access requests) agrees.
+- **Enforcement:** `WorkspaceAccess::of()` resolves the role once per request
+  or job (`AccessMemo`, cleared when a role is given or changed, a member is
+  removed or an invite accepted); `WorkspacePolicy`, `PostPolicy`,
+  `PlanAccess`, `BrandKnowledge`, `AiGraphics` and `AiAccess` ask it. The
+  same rule holds on the web, the REST API and MCP: API writes of posts,
+  labels and signatures need "Write posts", API notes "Comment"; linking a
+  post to a plan item follows the item's "Create post" rule; opening a post
+  needs membership (403). The client reads
+  `auth.currentWorkspace.permissions` (`useWorkspaceAbilities()`), and
+  `aiTasks` is all false without "Use AI".
+- **API keys pause, never revoke** (R-19): a REST key works only while its
+  person's role has "Manage API keys" (`WorkspacePolicy::useApiKeys`, asked
+  on every request), so a role change pauses keys and giving it back resumes
+  them (`MemberApiKeys`). Removing a member still deletes their keys.
+- **Automations follow their creator's access** (R-20, `AutomationAccess`):
+  a repurpose runs only while its creator is a member with "Manage
+  repurposes"; otherwise it pauses (a system pause, so resuming starts from
+  now) and whoever resumes it becomes its creator. A repeating post goes on
+  while its author publishes directly or the series was approved; otherwise
+  the next copy waits in Drafts at its time. Checked after role changes and
+  removals, at poll and at process time; everyone who manages members gets
+  an "automation paused" notice in the bell (no email).
+- **Fail closed:** a membership or invite whose role id points nowhere (or
+  at another company) holds nothing, or joins as Viewer; never its flags. A
+  role in use can't be deleted without moving its people.
+- **Log** (`shq_access_events`, `AccessLog`): roles created, changed and
+  deleted, a member's role changed, members added from the team or removed,
+  invites sent, changed, resent, cancelled, accepted and expired
+  (`socialhq:invites:expired`, hourly), API keys paused or resumed, and the
+  role each person got at the upgrade; who did it, with names and emails as
+  they were. The owner sees "Who got which role in the upgrade" once on
+  Settings › Members. The log has no page yet.
+- **Notices:** a person whose role changes, or who is added to or removed
+  from a workspace, gets an always-on bell notice naming the workspace.
+- **Concurrency:** giving a role reads it under a shared lock and a change
+  to what it grants locks it for update, so the mirrors never disagree with
+  the role; creating a role locks the company row, so the 30-role limit and
+  unique names hold.
+- **The permission table** (`tests/Feature/SocialHq/Access/`, roles audit
+  R-6): `PermissionInventoryTest` fails when an authenticated web or API
+  route or an MCP tool is in neither `tests/fixtures/socialhq/permission-table.php`
+  (the switches it needs, with a minimal request) nor
+  `permission-allowlist.php` (no switch: any member, self, owner, platform,
+  guest or connect flow, with the reason). `PermissionMatrixTest` runs every
+  row allowed with exactly its switches and refused without each one, on
+  the web, the API (with "Manage API keys") and MCP (as an agent);
+  `RoleContractTest` holds the six built-in roles to about 40 headline
+  actions. A new route or tool gets its row in the same change. Old tests
+  that build members from TryPost's flags get a custom role holding what the
+  flags held (`workspaceMember()` in `tests/Pest.php`); they move to real
+  roles (`memberWithRole()`) when touched, not in a sweep (owner decision
+  2026-12-01).
+- Not done yet: a Designer can't make AI graphics for a plan item (the
+  graphic arrives through TryPost's media import, which needs "Write
+  posts"); the access log has no page.
+
 ## Members
 
-Settings › Members (workspace admins) is also in the workspace switcher
-("Members"). A pending invite's access (admin, or a member who needs
-approval) can change until it is accepted: "Edit access" in its ⋯ menu, with
-the same rules as inviting (`app.invites.update`).
-After an invite is sent, the dialog stays open and says who got it, with
-"Invite another" and "Done". Workspace settings keep "Delete this
-workspace" closed until it is opened. An invite has no name field:
-the person types their name when they sign up (owner decision 2026-11-24).
+Settings › Members (whoever may manage members) is also in the workspace
+switcher ("Members").
+
+- **Invites** open by a 48-character secret of their own, sent only in the
+  invite email and stored as a SHA-256 hash; the invite id opens nothing.
+  They last 14 days (`Invite::LIFETIME_DAYS`); an expired link says so and
+  who can resend it, and "Resend" gives a new secret and 14 more days.
+  Invites from before this change got a secret nobody holds, so they must
+  be resent. One pending invite per address and workspace, so someone
+  already in the company can be invited to another brand.
+- An invite above the viewer's access shows no action and says why. A
+  pending invite's role can change until it is accepted ("Edit access",
+  `app.invites.update`), only by someone who could have sent it and only to
+  a role they could give; a role-less invite counts as the role its flags
+  give.
+- **Add from your team** (`POST socialhq/members`): puts a teammate of
+  another workspace of the company in this one, with a role the person
+  adding may give, without an invite; they get a bell notice.
+- The invite dialog is "Invite to <workspace>"; after sending it stays open
+  with "Invite another" and "Done". An invite has no name field: the person
+  types their name when they sign up (owner decision 2026-11-24).
+- The remove dialog names the person and the workspace, says when it is
+  their last workspace of the company (their account goes too) and takes
+  their email. Workspace settings keep "Delete this workspace" closed until
+  it is opened.
 
 ## Approvals
 
@@ -921,13 +1085,28 @@ Stricter than TryPost (`app/SocialHq/Approval/ApprovalRules.php`):
 
 | Who | Schedules or publishes | Approves |
 |---|---|---|
-| Owner and admins, in the app | Directly | Yes |
-| Members who are not admins | Always sent for approval (`SOCIALHQ_MEMBERS_ALWAYS_REVIEWED`, default on) | No |
+| Owner, and members whose role has "Publish without approval", in the app | Directly | When the role has "Approve posts" |
+| Members whose role lacks it | Always sent for approval | When the role has "Approve posts" (an Approver), never their own request |
 | Anyone through an API key or MCP grant, admins included | Always sent for approval (`SOCIALHQ_AGENT_POSTS_REVIEWED`, default on) | No |
 
-Every request, approval, rejection and withdrawal is recorded in
-`shq_approval_events` (who, when, from the app, an agent or the system).
-TryPost keeps only the latest approver and nothing about rejections.
+- Approvers are the owner and everyone whose role has "Approve posts". It
+  needs nothing else: approving schedules the post as it was asked (or at
+  another time), even when the approver can't publish directly
+  (`ApprovePost` through `UpdatePost`, approving); changing its text still
+  needs "Write posts".
+- Nobody approves a post they wrote or a request they made unless their
+  role publishes directly (`PostPolicy::approve`); whoever changes a pending
+  request asks for it from then on (`PostApproval::transition`). Anyone may
+  send their own request back, which withdraws it (`reject`).
+- **Plan work follows the same rule** (`Plan\OwnWork`, owner decision
+  2026-12-01): nobody approves copy they wrote, a creative round with their
+  files, or a plan they sent for review (or one nobody sent: approving a
+  draft sends it too), unless they are the owner or an Admin. The approve
+  buttons say so, and "Waiting for you" leaves their own work to the
+  others.
+- Every request, approval, rejection and withdrawal is recorded in
+  `shq_approval_events` (who, when, from the app, an agent or the system).
+  TryPost keeps only the latest approver and nothing about rejections.
 
 ## Agents (API keys and MCP)
 
@@ -989,8 +1168,8 @@ empty sign-up stays invites only. Code: `app/SocialHq/Signup/`.
    signs up again doesn't flood them), "Access requests" with a count
    appears in the workspace menu, and a banner on Settings › Members links
    to it.
-4. An admin picks the workspaces they manage and whether the person is an
-   admin; a member who is not an admin always sends posts for approval. The
+4. An admin picks the workspaces they manage and the person's role there
+   (Editor by default; only roles within the admin's own access). The
    person gets an email. Only the account owner declines (an admin of one
    workspace sees the list without the button): declining deletes their
    user (and their avatar files) and keeps the request in

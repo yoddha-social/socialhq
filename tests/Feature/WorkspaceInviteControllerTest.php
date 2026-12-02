@@ -54,11 +54,15 @@ test('members page shows members and invites', function () {
         ->has('workspace')
         ->has('members')
         ->has('members.0', fn ($member) => $member
-            ->hasAll(['id', 'name', 'email', 'photo_url', 'is_admin', 'requires_approval'])
+            ->hasAll(['id', 'name', 'email', 'photo_url', 'is_admin', 'requires_approval', 'role', 'manageable', 'permissions'])
         )
         ->has('invites')
         ->has('owner')
-        ->missing('roles')
+        // Social HQ roles: the company's roles, with the ones this person may give.
+        ->has('roles', 6, fn ($role) => $role
+            ->hasAll(['id', 'key', 'name', 'description', 'built_in', 'fixed', 'changed', 'permissions', 'defaults', 'assignable'])
+        )
+        ->has('catalog', 6)
     );
 });
 
@@ -288,7 +292,7 @@ test('update member makes a member an admin', function () {
     $this->actingAs($this->user)
         ->put(route('app.members.update', $member), ['is_admin' => '1', 'requires_approval' => '0'])
         ->assertRedirect()
-        ->assertSessionMissing('flash.banner');
+        ->assertSessionHas('flash.banner');
 
     expect(inviteControllerMemberFlags($this->workspace, $member))->toBe(['is_admin' => true, 'requires_approval' => false]);
 });
@@ -336,7 +340,7 @@ test('an admin cannot remove themselves', function () {
     expect($this->workspace->members()->where('user_id', $admin->id)->exists())->toBeTrue();
 });
 
-test('removing admin access revokes the member api keys', function () {
+test('removing admin access pauses the member api keys instead of revoking them (roles audit R-19)', function () {
     $member = workspaceMember($this->workspace, 'admin');
     $result = $member->createToken('Admin Key');
     $token = AccessToken::query()->findOrFail($result->token->id);
@@ -346,8 +350,12 @@ test('removing admin access revokes the member api keys', function () {
         ->put(route('app.members.update', $member), ['is_admin' => '0', 'requires_approval' => '0'])
         ->assertRedirect();
 
-    expect(inviteControllerMemberFlags($this->workspace, $member))->toBe(['is_admin' => false, 'requires_approval' => false])
-        ->and($token->fresh()->revoked)->toBeTrue();
+    // Social HQ (roles audit R-29): TryPost's "member" flags pick Editor, who needs approval, whatever
+    // SOCIALHQ_MEMBERS_ALWAYS_REVIEWED says. The key pauses: the API refuses it while the role lacks
+    // "Manage API keys" (WorkspacePolicy::useApiKeys).
+    expect(inviteControllerMemberFlags($this->workspace, $member))->toBe(['is_admin' => false, 'requires_approval' => true])
+        ->and($token->fresh()->revoked)->toBeFalse()
+        ->and($member->fresh()->can('useApiKeys', $this->workspace))->toBeFalse();
 });
 
 test('requiring approval keeps mcp oauth grants and still lets the member write posts', function () {

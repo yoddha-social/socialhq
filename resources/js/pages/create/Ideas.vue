@@ -15,7 +15,9 @@ import IdeaGallery from '@/components/create/ideas/IdeaGallery.vue';
 import IdeasToolbar from '@/components/create/ideas/IdeasToolbar.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import { useAiTask } from '@/components/socialhq/aiTasks';
+import IdeaReadDialog from '@/components/socialhq/ideas/IdeaReadDialog.vue';
 import { Button } from '@/components/ui/button';
+import { useWorkspaceAbilities } from '@/composables/useWorkspaceAbilities';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     destroy as destroyStage,
@@ -42,8 +44,8 @@ import {
     type IdeaDraft,
     type IdeaEditorState,
     type IdeaFilters,
-    type IdeaStage,
     type IdeaLabel,
+    type IdeaStage,
     type IdeasView,
 } from '@/types/idea';
 
@@ -147,6 +149,8 @@ const labelsById = computed(
 const page = usePage();
 // Social HQ: "Generate ideas" shows only while the company's AI can answer in the ideas' shape.
 const canGenerateIdeas = useAiTask('structured');
+// Social HQ (roles audit BE-11): every member reads the board; adding, moving and editing ideas is "Write posts".
+const { canCreatePost } = useWorkspaceAbilities();
 
 const stageCards = (
     columns: Record<string, IdeaCardPage> = {},
@@ -219,7 +223,8 @@ const isBoardFiltered = computed(
 );
 
 const movable = computed(
-    () => props.view === 'board' && !isBoardFiltered.value,
+    () =>
+        props.view === 'board' && !isBoardFiltered.value && canCreatePost.value,
 );
 
 const counts = computed<Record<string, number>>(() => ({
@@ -560,13 +565,17 @@ const galleryCards = computed(() => props.ideas?.data ?? []);
                 >
                     <IconTrash class="size-4" />
                     {{
-                        $tChoice('create.ideas.delete_selected', selectedIds.size, {
-                            count: String(selectedIds.size),
-                        })
+                        $tChoice(
+                            'create.ideas.delete_selected',
+                            selectedIds.size,
+                            {
+                                count: String(selectedIds.size),
+                            },
+                        )
                     }}
                 </Button>
             </div>
-            <div v-else class="flex items-center gap-2">
+            <div v-else-if="canCreatePost" class="flex items-center gap-2">
                 <GenerateIdeasDialog
                     v-if="canGenerateIdeas"
                     @use="useGeneratedIdea"
@@ -613,7 +622,7 @@ const galleryCards = computed(() => props.ideas?.data ?? []);
             </CreateTabs>
 
             <p
-                v-if="view === 'board' && isBoardFiltered"
+                v-if="view === 'board' && isBoardFiltered && canCreatePost"
                 class="px-4 pt-3 text-xs text-muted-foreground md:px-8"
                 data-testid="ideas-drag-disabled-hint"
             >
@@ -662,7 +671,7 @@ const galleryCards = computed(() => props.ideas?.data ?? []);
     </AppLayout>
 
     <IdeaEditorDialog
-        v-if="editor"
+        v-if="editor && canCreatePost"
         :key="editorKey"
         :editor="editor"
         :prefill="editor.mode === 'create' ? prefill : null"
@@ -670,6 +679,14 @@ const galleryCards = computed(() => props.ideas?.data ?? []);
         :labels="labels"
         :close-url="closeUrl"
         :list-reload="listReload"
+    />
+    <IdeaReadDialog
+        v-else-if="editor?.mode === 'edit'"
+        :key="editor.idea.id"
+        :idea="editor.idea"
+        :stages="localStages"
+        :labels="labels"
+        :close-url="closeUrl"
     />
 
     <ConfirmDeleteModal

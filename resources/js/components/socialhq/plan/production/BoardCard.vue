@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { IconDots, IconMovie, IconPhoto, IconStack2 } from '@tabler/icons-vue';
+import {
+    IconAlertTriangle,
+    IconDots,
+    IconMovie,
+    IconPhoto,
+    IconStack2,
+} from '@tabler/icons-vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import PlatformLogo from '@/components/PlatformLogo.vue';
@@ -26,8 +32,12 @@ const props = defineProps<{
     card: BoardCardData;
     /** The stages this viewer may move the card to, its own excluded. */
     targets: BriefStage[];
+    /** Whether this viewer may drag it at all (its assignee, a plan manager or an approver). */
+    movable?: boolean;
     dragging: boolean;
     highlighted: boolean;
+    /** Plan managers see when its assignee can no longer work on it (roles audit RM-13). */
+    showStranded?: boolean;
     register: (el: HTMLElement, card: () => BoardCardHandle) => () => void;
 }>();
 
@@ -43,8 +53,8 @@ onMounted(() => {
         cleanup = props.register(root.value, () => ({
             briefId: props.card.id,
             stage: props.card.stage,
-            // Every card can be reordered within its column; the columns decide where it may go.
-            movable: true,
+            // A card the viewer may move can be reordered within its column; the columns decide where it may go.
+            movable: props.movable !== false,
         }));
     }
 
@@ -70,6 +80,12 @@ const isOverdue = computed(
 const moveTo = (stage: BriefStage): void => {
     emit('move', stage);
 };
+
+const channelText = computed(() =>
+    [channelLabel(props.card.channel, props.card.platform), props.card.format]
+        .filter((part) => part)
+        .join(' · '),
+);
 </script>
 
 <template>
@@ -95,11 +111,12 @@ const moveTo = (stage: BriefStage): void => {
                 class="size-full object-cover"
             />
         </div>
-        <div class="grid gap-2 p-3">
-            <div class="flex items-start justify-between gap-2">
+        <!-- One shrinkable column, so long channel lines truncate and the menu stays in the card (roles audit UX-11). -->
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-2 p-3">
+            <div class="flex min-w-0 items-start justify-between gap-2">
                 <Link
                     :href="showItem.url(card.item_id)"
-                    class="text-sm leading-snug font-medium after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
+                    class="min-w-0 text-sm leading-snug font-medium break-words after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
                     draggable="false"
                     :data-testid="`board-card-link-${card.id}`"
                 >
@@ -139,7 +156,7 @@ const moveTo = (stage: BriefStage): void => {
                 </DropdownMenu>
             </div>
             <div
-                class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
+                class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
             >
                 <span class="inline-flex items-center gap-1">
                     <IconMovie v-if="card.kind === 'video'" class="size-3.5" />
@@ -148,22 +165,44 @@ const moveTo = (stage: BriefStage): void => {
                 </span>
                 <span
                     v-if="card.platform || card.channel"
-                    class="inline-flex min-w-0 items-center gap-1"
+                    class="inline-flex max-w-full min-w-0 items-center gap-1"
+                    :title="channelText"
+                    :data-testid="`board-card-channel-${card.id}`"
                 >
                     <PlatformLogo
                         v-if="card.platform"
                         :platform="card.platform"
                         size="xs"
                     />
-                    <span class="truncate">
-                        {{ channelLabel(card.channel, card.platform)
-                        }}<template v-if="card.format">
-                            · {{ card.format }}</template
-                        >
-                    </span>
+                    <span class="min-w-0 truncate">{{ channelText }}</span>
                 </span>
             </div>
-            <div class="flex items-center justify-between gap-2 text-xs">
+            <p
+                v-if="showStranded && card.assignee_stranded"
+                class="relative z-10 flex items-start gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-xs text-foreground"
+                :title="
+                    $t('socialhq_production.board.stranded_hint', {
+                        name: card.assignee?.name ?? '',
+                    })
+                "
+                :data-testid="`board-card-stranded-${card.id}`"
+            >
+                <IconAlertTriangle
+                    class="mt-px size-3.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                />
+                <span>
+                    {{ $t('socialhq_production.board.stranded') }}
+                    <span class="sr-only">{{
+                        $t('socialhq_production.board.stranded_hint', {
+                            name: card.assignee?.name ?? '',
+                        })
+                    }}</span>
+                </span>
+            </p>
+            <div
+                class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs"
+            >
                 <span
                     v-if="card.due_on"
                     :class="
@@ -198,17 +237,21 @@ const moveTo = (stage: BriefStage): void => {
                         }}
                     </span>
                     <Avatar
-                        :src="card.assignee?.photo_url ?? null"
-                        :name="
-                            card.assignee?.name ??
-                            $t('socialhq_production.board.unassigned')
-                        "
-                        :title="
-                            card.assignee?.name ??
-                            $t('socialhq_production.board.unassigned')
-                        "
+                        v-if="card.assignee"
+                        :src="card.assignee.photo_url"
+                        :name="card.assignee.name"
+                        :title="card.assignee.name"
                         class="size-5"
                         fallback-class="text-[9px] bg-primary-subtle text-primary-text font-bold"
+                    />
+                    <!-- Nobody yet: an empty dashed circle, not a person called "U" (roles audit UX-11). -->
+                    <span
+                        v-else
+                        class="inline-block size-5 shrink-0 rounded-full border border-dashed border-input"
+                        role="img"
+                        :aria-label="$t('socialhq_production.board.unassigned')"
+                        :title="$t('socialhq_production.board.unassigned')"
+                        :data-testid="`board-card-unassigned-${card.id}`"
                     />
                 </span>
             </div>

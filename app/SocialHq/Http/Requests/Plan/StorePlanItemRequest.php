@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\SocialHq\Http\Requests\Plan;
 
 use App\Enums\PostPlatform\ContentType;
+use App\SocialHq\Http\Requests\Plan\Concerns\AuthorizesPlanWork;
 use App\SocialHq\Http\Requests\Plan\Concerns\ResolvesPlanContext;
 use App\SocialHq\Plan\CreativeKind;
-use App\SocialHq\Plan\PlanAccess;
 use App\SocialHq\Plan\PlanMonth;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Plan\SuggestedTime;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -20,11 +21,11 @@ use Illuminate\Validation\Validator;
  */
 class StorePlanItemRequest extends FormRequest
 {
-    use ResolvesPlanContext;
+    use AuthorizesPlanWork, ResolvesPlanContext;
 
     public function authorize(): bool
     {
-        return PlanAccess::canWork($this->user(), $this->planWorkspace());
+        return $this->allowsPlanWork(PlanWork::Manage);
     }
 
     /**

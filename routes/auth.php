@@ -14,7 +14,11 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/invites/{invite}', [AcceptInviteController::class, 'show'])->name('app.invites.show');
+// Social HQ: an invite link carries its own secret, never the invite's id (roles audit R-1).
+// A secret that opens nothing (cancelled, mistyped, from before the secrets) says so plainly.
+Route::get('/invites/{invite:token}', [AcceptInviteController::class, 'show'])
+    ->missing(fn () => AcceptInviteController::unknownLink())
+    ->name('app.invites.show');
 
 Route::middleware(['guest'])->group(function () {
     Route::middleware('registration.enabled')->group(function () {
@@ -55,6 +59,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
-    Route::post('/invites/{invite}/accept', [AcceptInviteController::class, 'accept'])->name('app.invites.accept');
-    Route::post('/invites/{invite}/decline', [AcceptInviteController::class, 'decline'])->name('app.invites.decline');
+    Route::post('/invites/{invite:token}/accept', [AcceptInviteController::class, 'accept'])
+        ->missing(fn () => AcceptInviteController::unknownLink())
+        ->name('app.invites.accept');
+    Route::post('/invites/{invite:token}/decline', [AcceptInviteController::class, 'decline'])
+        ->missing(fn () => AcceptInviteController::unknownLink())
+        ->name('app.invites.decline');
 });

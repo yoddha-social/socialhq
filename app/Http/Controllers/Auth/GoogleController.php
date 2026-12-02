@@ -99,7 +99,7 @@ class GoogleController extends Controller
         $this->retrieveAttributionParameters();
         $this->retrieveSignupPreferences();
 
-        if ($invite = Invite::fromId($this->retrieveInvite())) {
+        if ($invite = Invite::findByToken($this->retrieveInvite())) {
             return redirect()->route('app.invites.show', $invite);
         }
 

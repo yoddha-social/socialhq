@@ -30,13 +30,21 @@ final class ItemPage
     {
         $item->load(['plan', 'owner.avatarMedia', 'event', 'socialAccount', 'versions.author.avatarMedia', 'reviews.user.avatarMedia', 'reviews.version', 'brief.assignee.avatarMedia', 'brief.files.uploader.avatarMedia', 'creativeWaivedBy.avatarMedia']);
 
+        $designers = BriefTeam::members($workspace);
+        // Assigned to someone who left or whose role no longer works on creatives (roles audit RM-13), as the board shows it.
+        $stranded = $item->brief?->assignee_id !== null && ! $designers->contains('id', $item->brief->assignee_id);
+
         return [
             'item' => self::item($item),
             'versions' => $item->versions->map(fn (ItemVersion $version): array => self::version($version))->values()->all(),
             'thread' => $item->reviews->map(fn (ItemReview $review): array => self::review($review))->values()->all(),
-            'brief' => $item->brief === null ? null : self::brief($item->brief),
+            'brief' => $item->brief === null ? null : [...self::brief($item->brief), 'assignee_stranded' => $stranded],
             'briefKind' => $item->creative->briefKind()?->value,
-            'team' => BriefTeam::members($workspace)->map(fn (User $member): ?array => self::person($member))->values()->all(),
+            // Who the brief can be assigned to (people whose role works on creatives), and its current assignee.
+            'team' => $designers
+                ->when($item->brief?->assignee !== null, fn ($team) => $team->push($item->brief->assignee))
+                ->unique('id')
+                ->map(fn (User $member): ?array => self::person($member))->values()->all(),
             'postReady' => CreatePostFromItem::isReady($item),
             'postBlockers' => CreatePostFromItem::blockers($item),
             // Whether an approver may let the post go out without its creative (the format allows it).
@@ -47,7 +55,12 @@ final class ItemPage
             ],
             // The posts made from the item, with where each stands now.
             'itemPosts' => ItemPosts::forItemPage($item, $user, $workspace),
-            'abilities' => PlanAccess::abilities($user, $workspace),
+            'abilities' => [
+                ...PlanAccess::abilities($user, $workspace),
+                ...PlanAccess::itemAbilities($user, $item),
+                // Approving would be approving their own copy or creative (OwnWork, owner decision 2026-12-01).
+                ...self::ownWork($item, $user, $workspace),
+            ],
             'aiAvailable' => AiResponses::isUsable(AiTask::Write, $user, $workspace),
             // "Keywords for this post": what the copy writer gets, and the catalogue to change it from.
             'keywords' => KeywordPicker::panel($item->workspace, PostContext::forItem($item), is_array($item->seo_keywords) ? $item->seo_keywords : null),
@@ -124,6 +137,24 @@ final class ItemPage
                 'starts_on' => $item->event->starts_on->toDateString(),
                 'verified' => $item->event->isVerified(),
             ],
+        ];
+    }
+
+    /**
+     * @return array{ownCopy: bool, ownCreative: bool}
+     */
+    private static function ownWork(PlanItem $item, User $user, Workspace $workspace): array
+    {
+        if (OwnWork::exempt($user, $workspace)) {
+            return ['ownCopy' => false, 'ownCreative' => false];
+        }
+
+        $latest = $item->versions->sortByDesc('number')->first();
+        $round = $item->brief === null ? 0 : (int) $item->brief->files->max('round');
+
+        return [
+            'ownCopy' => $latest !== null && OwnWork::isOwnCopy($latest, $user),
+            'ownCreative' => $round > 0 && OwnWork::isOwnCreative($item->brief, $round, $user),
         ];
     }
 

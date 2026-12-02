@@ -24,12 +24,12 @@ import ReviewDecisionDialog from '@/components/socialhq/plan/item/ReviewDecision
 import type {
     BriefDetail,
     BriefFileRow,
-    PlanAbilities,
+    PlanItemPageAbilities,
 } from '@/components/socialhq/plan/item/types';
-import { trackUnsavedWork } from '@/components/socialhq/plan/item/unsavedWork';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { trackUnsavedWork } from '@/composables/useUnsavedWorkGuard';
 import date from '@/date';
 import { extractErrorMessage } from '@/lib/httpError';
 import { acceptAttribute } from '@/lib/mediaType';
@@ -48,7 +48,7 @@ import {
 const props = defineProps<{
     itemId: number;
     brief: BriefDetail;
-    abilities: PlanAbilities;
+    abilities: PlanItemPageAbilities;
 }>();
 
 const rounds = computed(() => props.brief.rounds ?? []);
@@ -438,12 +438,27 @@ const confirmReopen = (): void => {
                         {{ $t('socialhq_production.creative.request_changes') }}
                     </Button>
                     <Button
+                        :disabled="abilities.ownCreative"
+                        :aria-describedby="
+                            abilities.ownCreative
+                                ? 'socialhq-creative-own'
+                                : undefined
+                        "
                         data-testid="item-creative-approve"
                         @click="openApprove"
                     >
                         <IconCheck />
                         {{ $t('socialhq_production.creative.approve') }}
                     </Button>
+                    <span
+                        v-if="abilities.ownCreative"
+                        id="socialhq-creative-own"
+                        class="text-xs text-muted-foreground"
+                        data-testid="item-creative-approve-own"
+                        >{{
+                            $t('socialhq_roles.denied.plan.approve_own')
+                        }}</span
+                    >
                 </template>
                 <Button
                     v-if="brief.stage === 'approved' && abilities.canApprove"
@@ -455,7 +470,7 @@ const confirmReopen = (): void => {
                     {{ $t('socialhq_production.creative.reopen') }}
                 </Button>
                 <Button
-                    v-if="canSubmit && abilities.canWork"
+                    v-if="canSubmit && abilities.canEditCreative"
                     variant="outline"
                     :loading="submitting"
                     data-testid="item-creative-submit"
@@ -493,7 +508,7 @@ const confirmReopen = (): void => {
              a positioned ancestor it is placed against the layout's <main>, far below its bottom, and
              focusing it scrolls <main> past the page, leaving it blank. -->
         <div
-            v-if="acceptsUploads && abilities.canWork"
+            v-if="acceptsUploads && abilities.canEditCreative"
             class="relative mx-5 mt-4 grid gap-3 rounded-lg border border-dashed p-4"
             data-testid="item-creative-upload"
         >
@@ -585,7 +600,18 @@ const confirmReopen = (): void => {
             class="px-5 py-4 text-sm text-muted-foreground"
             data-testid="item-creative-empty"
         >
-            {{ $t('socialhq_production.creative.empty') }}
+            <!-- Someone who can't upload is told who does (roles audit UX-3). -->
+            <template v-if="abilities.canEditCreative">{{
+                $t('socialhq_production.creative.empty')
+            }}</template>
+            <template v-else-if="brief.assignee">{{
+                $t('socialhq_production.creative.empty_read', {
+                    name: brief.assignee.name,
+                })
+            }}</template>
+            <template v-else>{{
+                $t('socialhq_production.creative.empty_read_unassigned')
+            }}</template>
         </p>
 
         <ol v-else class="grid gap-5 px-5 py-4">
@@ -687,7 +713,7 @@ const confirmReopen = (): void => {
                                     <button
                                         v-if="
                                             round.round === openRound &&
-                                            abilities.canWork
+                                            abilities.canEditCreative
                                         "
                                         type="button"
                                         class="cursor-pointer text-muted-foreground hover:text-destructive"

@@ -15,16 +15,16 @@ import type {
     CopyVersion,
     CreativeWaiver,
     ItemPost,
-    PlanAbilities,
     PlanItemDetail,
+    PlanItemPageAbilities,
     PlanPerson,
     PostBlocker,
     ReviewEntry,
 } from '@/components/socialhq/plan/item/types';
-import { useItemPageGuard } from '@/components/socialhq/plan/item/unsavedWork';
 import VersionHistory from '@/components/socialhq/plan/item/VersionHistory.vue';
 import PlanHeader from '@/components/socialhq/plan/PlanHeader.vue';
 import PlanTabs from '@/components/socialhq/plan/PlanTabs.vue';
+import { useUnsavedWorkGuard } from '@/composables/useUnsavedWorkGuard';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 const props = defineProps<{
@@ -40,7 +40,7 @@ const props = defineProps<{
     /** Whether an approver may let the post go out without its creative (the format allows it). */
     textOnlyAllowed: boolean;
     itemPosts: ItemPost[];
-    abilities: PlanAbilities;
+    abilities: PlanItemPageAbilities;
     aiAvailable: boolean;
     /** "Keywords for this post"; null when the brand has no SEO keywords. */
     keywords: KeywordPanel | null;
@@ -52,7 +52,7 @@ const latest = computed(
 
 const copyEditor = ref<InstanceType<typeof CopyEditor> | null>(null);
 
-const unsavedWork = useItemPageGuard();
+const unsavedWork = useUnsavedWorkGuard();
 
 const useVersion = (version: CopyVersion): void => {
     copyEditor.value?.loadVersion(version);
@@ -88,7 +88,7 @@ const useVersion = (version: CopyVersion): void => {
                     />
                     <VersionHistory
                         :versions="versions"
-                        :can-edit="abilities.canWork"
+                        :can-edit="abilities.canEditCopy"
                         @use="useVersion"
                     />
                     <BriefPanel
@@ -122,7 +122,7 @@ const useVersion = (version: CopyVersion): void => {
                     <ReviewThread
                         :item-id="item.id"
                         :entries="thread"
-                        :can-comment="abilities.canWork"
+                        :can-comment="abilities.canComment"
                         :has-copy="versions.length > 0"
                         :has-brief="brief !== null"
                     />

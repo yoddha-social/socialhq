@@ -9,6 +9,9 @@ use App\Enums\SocialAccount\Platform;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\Workspace;
+use App\SocialHq\Access\Permission;
+use App\SocialHq\Access\Roles;
+use App\SocialHq\Access\WorkspaceAccess;
 use App\SocialHq\Events\CalendarEvent;
 use App\SocialHq\Events\EventGroup;
 use App\SocialHq\Events\EventsForMonth;
@@ -42,13 +45,23 @@ final class PlanOptions
     }
 
     /**
-     * The brand's people: the members plus the account owner (as
-     * Workspace::approvers() unions them), by name. Who may own an item and
-     * who a brief can be assigned to (BriefTeam).
+     * Who may own an item: the brand's people whose role writes copy (an
+     * item's owner writes its copy, PlanAccess).
      *
      * @return Collection<int, User>
      */
     public static function owners(Workspace $workspace): Collection
+    {
+        return self::holding($workspace, Permission::PlanCopy);
+    }
+
+    /**
+     * Everyone in the brand: its members plus the account owner (as
+     * Workspace::approvers() unions them), by name.
+     *
+     * @return Collection<int, User>
+     */
+    public static function people(Workspace $workspace): Collection
     {
         $people = $workspace->members()->with('avatarMedia')->get();
         $owner = $workspace->account?->owner?->loadMissing('avatarMedia');
@@ -57,6 +70,22 @@ final class PlanOptions
             ->when($owner !== null, fn (Collection $users) => $users->push($owner))
             ->unique('id')
             ->sortBy(fn (User $user): string => mb_strtolower((string) $user->name))
+            ->values();
+    }
+
+    /**
+     * The brand's people whose role holds the permission here (roles review
+     * L9: work is only assigned to someone who can do it). One read of the
+     * company's roles for the whole list.
+     *
+     * @return Collection<int, User>
+     */
+    public static function holding(Workspace $workspace, string $permission): Collection
+    {
+        $roles = Roles::forAccount($workspace->account_id)->keyBy('id');
+
+        return self::people($workspace)
+            ->filter(fn (User $person): bool => WorkspaceAccess::through($person, $workspace, $person->pivot ?? null, $roles)->allows($permission))
             ->values();
     }
 

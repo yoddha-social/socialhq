@@ -97,6 +97,10 @@ final class ItemCopy
     public static function approve(PlanItem $item, User $user, ?string $note = null, ?int $shownVersionId = null): void
     {
         self::transition($item, [CopyStatus::InReview], CopyStatus::Approved, 'cannot_approve', $shownVersionId, function (PlanItem $locked, ItemVersion $version) use ($user, $note): void {
+            if (OwnWork::isOwnCopy($version, $user) && ! OwnWork::exempt($user, $locked->workspace()->firstOrFail())) {
+                throw ValidationException::withMessages(['copy' => OwnWork::refusal()]);
+            }
+
             // Gaps left for someone to fill would go out with their brackets.
             $gaps = Placeholders::inVersion($version);
 

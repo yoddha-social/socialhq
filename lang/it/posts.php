@@ -1004,7 +1004,7 @@ return [
             'queue_setup' => [
                 'title' => 'Non hai ancora configurato la coda di questo canale',
                 'body' => 'Per aggiungere post alla coda, imposta gli orari di pubblicazione del canale. Ogni post in coda esce al prossimo orario libero.',
-                'body_member' => 'Per aggiungere post alla coda, un admin del workspace deve impostare gli orari di pubblicazione di questo canale.',
+                'body_member' => 'Per aggiungere post alla coda, chi gestisce i canali deve impostare gli orari di pubblicazione di questo canale.',
                 'not_now' => 'Non ora',
                 'action' => 'Imposta orari',
             ],

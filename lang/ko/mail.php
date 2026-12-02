@@ -155,7 +155,7 @@ return [
         'role' => '<strong>:role</strong> 역할로 초대되었습니다.',
         'roles' => ['admin' => '관리자', 'member' => '멤버', 'needs_approval' => '멤버(게시물 승인 필요)'],
         'button' => '초대 수락',
-        'expiry' => '이 초대는 7일 후 만료됩니다.',
+        'expiry' => '이 초대는 14일 후 만료됩니다.',
     ],
 
     'socialhq_access_requested' => [
@@ -165,15 +165,15 @@ return [
         'heading' => 'Someone is waiting for access',
         'body' => ':name (:email) signed up with a company email. Let them into a workspace, or decline.',
         'button' => 'Review the request',
-        'note' => 'Only the account owner and workspace admins get this email.',
+        'note' => 'Only the account owner and the people who manage members get this email.',
     ],
 
     'socialhq_access_approved' => [
         'subject' => "You're in: :app is ready",
         'title' => 'Access approved',
-        'preview' => 'An admin let you into :app.',
+        'preview' => 'You’ve been let into :app.',
         'heading' => "You're in",
-        'body' => 'An admin added you to: :workspaces.',
+        'body' => 'You were added to: :workspaces.',
         'button' => 'Open :app',
     ],
 

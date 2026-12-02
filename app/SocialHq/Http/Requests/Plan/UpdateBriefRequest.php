@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\SocialHq\Http\Requests\Plan;
 
+use App\SocialHq\Http\Requests\Plan\Concerns\AuthorizesPlanWork;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Production\Brief;
 use App\SocialHq\Production\BriefKind;
 use App\SocialHq\Production\BriefTeam;
@@ -17,6 +19,13 @@ use Illuminate\Validation\Rule;
  */
 class UpdateBriefRequest extends FormRequest
 {
+    use AuthorizesPlanWork;
+
+    public function authorize(): bool
+    {
+        return $this->allowsPlanWork(PlanWork::Creative);
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */

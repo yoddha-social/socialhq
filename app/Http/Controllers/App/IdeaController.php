@@ -29,10 +29,18 @@ class IdeaController extends Controller
         return $this->page($request, null);
     }
 
+    /**
+     * Social HQ (roles audit BE-11): someone whose role can't write posts
+     * reads the board instead of meeting an editor they can't save.
+     */
     public function create(ListIdeasRequest $request): Response
     {
         $workspace = $request->user()->currentWorkspace;
         $stageId = $request->stageId();
+
+        if ($request->user()->cannot('create', Idea::class)) {
+            return $this->page($request, null);
+        }
 
         return $this->page($request, [
             'mode' => 'create',

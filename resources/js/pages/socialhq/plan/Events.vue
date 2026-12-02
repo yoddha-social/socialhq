@@ -93,6 +93,8 @@ const props = defineProps<{
     categories: EventCategory[];
     abilities: {
         canWork: boolean;
+        /** "Write copy": flags a date for the approvers. */
+        canWriteCopy: boolean;
         canApprove: boolean;
         canManageBrand: boolean;
         canManageSharedEvents: boolean;
@@ -792,9 +794,14 @@ const confirmDelete = (): void => {
                         </p>
                     </div>
 
+                    <!-- Someone who can't add dates isn't told they haven't (roles audit UX-3). -->
                     <EmptyState
                         v-if="!hasEvents"
-                        :title="$t('socialhq_events.empty.title')"
+                        :title="
+                            abilities.canApprove
+                                ? $t('socialhq_events.empty.title')
+                                : $t('socialhq_events.empty.title_member')
+                        "
                         :description="
                             abilities.canManageSharedEvents
                                 ? $t('socialhq_events.empty.description')
@@ -1119,7 +1126,7 @@ const confirmDelete = (): void => {
                                                 abilities.canApprove &&
                                                 !shown.only.brand_only
                                             "
-                                            :can-flag="abilities.canWork"
+                                            :can-flag="abilities.canWriteCopy"
                                             :can-resolve-flags="
                                                 abilities.canApprove
                                             "
@@ -1138,7 +1145,7 @@ const confirmDelete = (): void => {
                                             :can-manage-shared-events="
                                                 abilities.canManageSharedEvents
                                             "
-                                            :can-work="abilities.canWork"
+                                            :can-work="abilities.canWriteCopy"
                                             :busy-event-id="busyEventId"
                                             @confirm="confirmEvent"
                                             @unconfirm="unconfirmEvent"
@@ -1282,7 +1289,7 @@ const confirmDelete = (): void => {
         </DialogContent>
     </Dialog>
 
-    <Dialog v-if="abilities.canWork" v-model:open="isFlagOpen">
+    <Dialog v-if="abilities.canWriteCopy" v-model:open="isFlagOpen">
         <DialogContent
             class="sm:max-w-md"
             data-testid="socialhq-event-flag-dialog"

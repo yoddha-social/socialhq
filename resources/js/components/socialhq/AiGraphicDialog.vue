@@ -6,6 +6,7 @@ import { RadioGroupItem } from 'reka-ui';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 import { serverMessageOf, statusOf } from '@/components/socialhq/requestErrors';
+import { whoChangesRoles } from '@/components/socialhq/roles/roles';
 import { useDropZone } from '@/components/socialhq/useDropZone';
 import { Button } from '@/components/ui/button';
 import {
@@ -54,6 +55,11 @@ const emit = defineEmits<{
 }>();
 
 const page = usePage();
+// Refused for the role or the account: say why, and who changes roles (roles audit UX-23).
+const notAvailable = (): string =>
+    trans('socialhq.ai_graphics.errors.not_available', {
+        who: whoChangesRoles(page.props.auth.account?.owner?.name ?? null),
+    });
 const maxImages = computed(() => page.props.socialhq.aiGraphics.maxReferences);
 const maxKilobytes = computed(
     () => page.props.socialhq.aiGraphics.maxReferenceKilobytes,
@@ -116,7 +122,7 @@ const failureMessage = (
     }
 
     if (status === 403) {
-        return trans('socialhq.ai_graphics.errors.not_available');
+        return notAvailable();
     }
 
     return serverMessageOf(error) ?? trans(fallbackKey);
@@ -161,7 +167,7 @@ const loadRecent = async (): Promise<void> => {
         recent.value = [];
 
         if (statusOf(error) === 403) {
-            message.value = trans('socialhq.ai_graphics.errors.not_available');
+            message.value = notAvailable();
         }
     }
 };

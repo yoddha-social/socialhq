@@ -7,6 +7,7 @@ namespace App\SocialHq;
 use App\Models\Account;
 use App\Models\Post;
 use App\Models\User;
+use App\SocialHq\Access\AccessMemo;
 use App\SocialHq\Ai\AiRouter;
 use App\SocialHq\Ai\AiRoutesCommand;
 use App\SocialHq\Ai\ApprovedProvidersGuard;
@@ -43,6 +44,7 @@ use App\SocialHq\Knowledge\Look\LogoStorage;
 use App\SocialHq\Knowledge\Search\KnowledgeSearch;
 use App\SocialHq\Knowledge\Search\LexicalKnowledgeSearch;
 use App\SocialHq\Knowledge\TryPostPromptFocus;
+use App\SocialHq\Members\RecordExpiredInvitesCommand;
 use App\SocialHq\Notices\Notice;
 use App\SocialHq\Notices\NoticeCreated;
 use App\SocialHq\Plan\ItemPosts;
@@ -63,7 +65,13 @@ use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Exceptions\Handler;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -132,7 +140,7 @@ class SocialHqServiceProvider extends ServiceProvider
         AiUsageLogging::register($this->app);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([AiRoutesCommand::class, AiSyncCommand::class, CreateCompanyCommand::class, ImportEventsCommand::class, PruneAiGraphicResultsCommand::class, PruneCalendarUploadsCommand::class, PruneGoneChannelInsightsCommand::class, PlatformAdminCommand::class, SecretsKeyCommand::class, SecretsReencryptCommand::class]);
+            $this->commands([AiRoutesCommand::class, AiSyncCommand::class, CreateCompanyCommand::class, ImportEventsCommand::class, PruneAiGraphicResultsCommand::class, PruneCalendarUploadsCommand::class, PruneGoneChannelInsightsCommand::class, PlatformAdminCommand::class, RecordExpiredInvitesCommand::class, SecretsKeyCommand::class, SecretsReencryptCommand::class]);
         }
 
         // Provider keys are write-only: never flashed back as old input after a
@@ -185,6 +193,12 @@ class SocialHqServiceProvider extends ServiceProvider
         Event::listen(Registered::class, fn (Registered $event) => $event->user instanceof User ? CompanyRequests::notifyPlatformAdmins($event->user) : null);
         Event::listen(Verified::class, fn (Verified $event) => $event->user instanceof User ? CompanyRequests::notifyPlatformAdmins($event->user) : null);
         Event::listen(PasswordReset::class, fn (PasswordReset $event) => $event->user instanceof User ? PasswordResetProof::handle($event->user) : null);
+
+        // "What may this person do here" is read once per request and per job (AccessMemo, roles audit R-28).
+        Event::listen(RouteMatched::class, fn (RouteMatched $event) => AccessMemo::openRequest($event->request));
+        Event::listen(RequestHandled::class, fn (RequestHandled $event) => AccessMemo::closeRequest($event->request));
+        Event::listen(JobProcessing::class, fn (JobProcessing $event) => AccessMemo::openJob(AccessMemo::jobKey($event->job)));
+        Event::listen([JobProcessed::class, JobFailed::class, JobExceptionOccurred::class], fn (JobProcessed|JobFailed|JobExceptionOccurred $event) => AccessMemo::closeJob(AccessMemo::jobKey($event->job)));
 
         // Someone waiting for access who gets a workspace another way (an invite) is let in.
         User::updated(fn (User $user) => $user->wasChanged('current_workspace_id') ? AccessRequests::closeOnceJoined($user) : null);
@@ -255,5 +269,8 @@ class SocialHqServiceProvider extends ServiceProvider
         Broadcast::channel(NoticeCreated::channelFor('{userId}'), fn (User $user, string $userId): bool => $user->id === $userId);
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command('model:prune', ['--model' => [Notice::class, ConnectInvite::class]])->daily());
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command(PruneAiGraphicResultsCommand::class)->daily()->withoutOverlapping());
+
+        // Invites last 14 days; the access history notes each one that expired (roles audit R-27).
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command(RecordExpiredInvitesCommand::class)->hourly()->withoutOverlapping());
     }
 }

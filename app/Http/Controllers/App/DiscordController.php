@@ -55,5 +55,7 @@ class DiscordController extends Controller
         );
 
         $this->authorize('view', $workspace);
+        // Social HQ (roles audit R-6): the composer's lookups are "Write posts", like PinterestBoardController's.
+        $this->authorize('createPost', $workspace);
     }
 }

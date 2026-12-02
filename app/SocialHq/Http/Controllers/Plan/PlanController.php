@@ -8,10 +8,12 @@ use App\Http\Controllers\Controller;
 use App\SocialHq\Http\Requests\Plan\UpdatePlanGoalsRequest;
 use App\SocialHq\Plan\ContentPlan;
 use App\SocialHq\Plan\ItemStatus;
+use App\SocialHq\Plan\OwnWork;
 use App\SocialHq\Plan\PlanAccess;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\PlanPage;
 use App\SocialHq\Plan\PlanStatus;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +37,7 @@ class PlanController extends Controller
 
     public function updateGoals(UpdatePlanGoalsRequest $request, string $month): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request);
+        $workspace = PlanAccess::workspace($request, PlanWork::Manage);
 
         PlanMonth::findOrCreate($workspace, PlanMonth::parse($month, $request->user()), $request->user())
             ->update(['goals' => $request->validated('goals')]);
@@ -49,7 +51,7 @@ class PlanController extends Controller
      */
     public function submit(Request $request, string $month): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request);
+        $workspace = PlanAccess::workspace($request, PlanWork::Manage);
         $found = PlanMonth::find($workspace, PlanMonth::parse($month, $request->user()));
 
         DB::transaction(function () use ($found, $request): void {
@@ -72,13 +74,17 @@ class PlanController extends Controller
      */
     public function approve(Request $request, string $month): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $found = PlanMonth::find($workspace, PlanMonth::parse($month, $request->user()));
 
-        DB::transaction(function () use ($found, $request): void {
+        DB::transaction(function () use ($found, $request, $workspace): void {
             $plan = $found === null ? null : ContentPlan::query()->lockForUpdate()->find($found->id);
 
             $this->ensureHasPlannedItems($plan);
+
+            if ($plan->status !== PlanStatus::Approved && OwnWork::isOwnPlan($plan, $request->user()) && ! OwnWork::exempt($request->user(), $workspace)) {
+                throw ValidationException::withMessages(['plan' => OwnWork::refusal()]);
+            }
 
             if ($plan->isGenerating()) {
                 throw ValidationException::withMessages(['plan' => __('socialhq_plan.errors.generating')]);

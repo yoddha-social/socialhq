@@ -14,11 +14,11 @@ use Laravel\Mcp\ResponseFactory;
 trait ResolvesPostNotes
 {
     /**
-     * The post whose notes the user may read and write, with the web's checks:
-     * the post is visible to them (a pending request they cannot see is not
-     * found) and they may create posts in the workspace.
+     * The post whose notes the user may read (and, with $write, write), with
+     * the web's checks: the post is visible to them (a pending request they
+     * cannot see is not found), and writing is the role's "Comment".
      */
-    protected function notesPost(Request $request, Workspace $workspace, mixed $postId): Post|Response|ResponseFactory
+    protected function notesPost(Request $request, Workspace $workspace, mixed $postId, bool $write = true): Post|Response|ResponseFactory
     {
         $post = Post::query()->where('workspace_id', $workspace->id)->find($postId);
 
@@ -27,7 +27,8 @@ trait ResolvesPostNotes
         }
 
         return $this->denyUnlessCan($request, 'view', $post, 'Post not found.')
-            ?? $this->denyUnlessCan($request, 'createPost', $workspace)
+            ?? $this->denyUnlessCan($request, 'view', $workspace)
+            ?? ($write ? $this->denyUnlessCan($request, 'comment', $workspace) : null)
             ?? $post;
     }
 

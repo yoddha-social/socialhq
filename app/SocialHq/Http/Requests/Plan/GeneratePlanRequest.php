@@ -6,11 +6,12 @@ namespace App\SocialHq\Http\Requests\Plan;
 
 use App\Enums\PostPlatform\ContentType;
 use App\Models\SocialAccount;
+use App\SocialHq\Http\Requests\Plan\Concerns\AuthorizesPlanWork;
 use App\SocialHq\Http\Requests\Plan\Concerns\ResolvesPlanContext;
 use App\SocialHq\Plan\MustHave;
-use App\SocialHq\Plan\PlanAccess;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\PlanOptions;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Collection;
@@ -28,14 +29,14 @@ use Illuminate\Validation\Validator;
  */
 class GeneratePlanRequest extends FormRequest
 {
-    use ResolvesPlanContext;
+    use AuthorizesPlanWork, ResolvesPlanContext;
 
     /** @var Collection<int, SocialAccount>|null */
     private ?Collection $activeChannels = null;
 
     public function authorize(): bool
     {
-        return PlanAccess::canWork($this->user(), $this->planWorkspace());
+        return $this->allowsPlanWork(PlanWork::Manage);
     }
 
     /**

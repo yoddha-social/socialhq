@@ -172,17 +172,18 @@ final class SignupRules
             return false;
         }
 
-        $inviteId = (string) $request->session()->get('pending_invite_id');
+        $token = (string) $request->session()->get('pending_invite_token');
 
-        return PerRequest::remember("session-invite:{$inviteId}", fn (): bool => self::isOpenInvite(Invite::fromId($inviteId)));
+        return PerRequest::remember('session-invite:'.Invite::hashToken($token), fn (): bool => self::isOpenInvite(Invite::findByToken($token)));
     }
 
     /**
-     * An invite that still lets someone in: it exists and nobody accepted it yet.
+     * An invite that still lets someone in: it exists, nobody accepted it
+     * yet and its link hasn't expired.
      */
     public static function isOpenInvite(?Invite $invite): bool
     {
-        return $invite !== null && $invite->accepted_at === null;
+        return $invite !== null && $invite->isOpen();
     }
 
     /**

@@ -55,8 +55,15 @@ import type { SidebarChannel } from '@/types/channel';
 const page = usePage();
 const currentWorkspace = computed(() => page.props.auth.currentWorkspace);
 
-const { canCreatePost, canManageRepurposes, canManageAccounts, canManageTeam } =
-    useWorkspaceAbilities();
+const {
+    canApprove,
+    canApprovePlanWork,
+    canCreatePost,
+    canWorkOnPlans,
+    canManageRepurposes,
+    canManageAccounts,
+    canManageTeam,
+} = useWorkspaceAbilities();
 const { open: openConnectDialog } = useConnectChannelDialog();
 
 const inviteMemberDialogOpen = ref(false);
@@ -75,16 +82,13 @@ const scheduledPostsCount = computed(() =>
 );
 
 const mainNavItems = computed<NavItem[]>(() => [
-    ...(canCreatePost.value
-        ? [
-              {
-                  title: trans('sidebar.create'),
-                  href: ideasIndex.url(),
-                  icon: IconBulb,
-                  activePattern: '/create',
-              },
-          ]
-        : []),
+    // Social HQ (roles audit BE-11): every member reads the ideas board; their role decides what they change.
+    {
+        title: trans('sidebar.create'),
+        href: ideasIndex.url(),
+        icon: IconBulb,
+        activePattern: '/create',
+    },
     {
         title: trans('sidebar.groups.posts'),
         href: postsIndex.url(),
@@ -92,14 +96,18 @@ const mainNavItems = computed<NavItem[]>(() => [
         count: scheduledPostsCount.value,
         countTestId: 'sidebar-publish-count',
     },
-    ...(canCreatePost.value
+    // Social HQ: every member reads the plan; their role decides what they change.
+    {
+        title: trans('socialhq_plan.nav'),
+        href: planShow.url(),
+        icon: IconCalendarStats,
+        activePattern: '/socialhq/plan',
+    },
+    ...(canCreatePost.value ||
+    canWorkOnPlans.value ||
+    canApprove.value ||
+    canApprovePlanWork.value
         ? [
-              {
-                  title: trans('socialhq_plan.nav'),
-                  href: planShow.url(),
-                  icon: IconCalendarStats,
-                  activePattern: '/socialhq/plan',
-              },
               // Social HQ: reviews and change requests waiting for this person.
               {
                   title: trans('socialhq.inbox.nav'),

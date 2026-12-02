@@ -8,10 +8,14 @@ use App\Models\User;
 use Laravel\Passport\AccessToken;
 
 /**
- * Social HQ's stricter approval rules, on top of TryPost's per-member flag:
+ * Social HQ's stricter approval rules. Whether a person publishes directly
+ * is their role's "Publish without approval" (App\SocialHq\Access); a
+ * membership without a role is an Editor (WorkspaceAccess), so it needs
+ * approval.
  *
- * - members_always_reviewed: every member who is not an admin needs approval,
- *   whatever their own flag says; only admins (and the owner) approve.
+ * - members_always_reviewed: retired after the roles upgrade (roles audit
+ *   2026-12-01, R-29). Only the upgrade migrations read it, to map the old
+ *   flags to roles once; nothing decides anything with it at runtime.
  * - agent_posts_reviewed: a caller using an API key or an MCP grant needs
  *   approval even when the key belongs to an admin, and cannot approve. The
  *   agent wrote the post, not the admin; a person looks at it in the app.
@@ -22,6 +26,10 @@ use Laravel\Passport\AccessToken;
  */
 final class ApprovalRules
 {
+    /**
+     * Read only by the upgrade migrations (2026_11_05_000001, the roles
+     * backfill), never at runtime.
+     */
     public static function membersAlwaysReviewed(): bool
     {
         return (bool) config('socialhq.approvals.members_always_reviewed', true);
@@ -33,9 +41,10 @@ final class ApprovalRules
     }
 
     /**
-     * Whether a user with this access needs approval to schedule or publish.
+     * Whether a user with this access needs approval to schedule or publish:
+     * a member whose role can't publish directly, and any agent.
      */
-    public static function requiresApproval(User $user, bool $isMember, bool $isAdmin, bool $flagged): bool
+    public static function requiresApproval(User $user, bool $isMember, bool $publishesDirectly): bool
     {
         if (! $isMember) {
             return false;
@@ -45,16 +54,7 @@ final class ApprovalRules
             return true;
         }
 
-        return ! $isAdmin && ($flagged || self::membersAlwaysReviewed());
-    }
-
-    /**
-     * Whether a member who is not an admin publishes directly (and so may
-     * approve). Admins always do, outside agent requests.
-     */
-    public static function memberPublishesDirectly(bool $flagged): bool
-    {
-        return ! $flagged && ! self::membersAlwaysReviewed();
+        return ! $publishesDirectly;
     }
 
     /**

@@ -20,6 +20,8 @@ use App\Models\PostNote;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\Workspace;
+use App\SocialHq\Access\Role;
+use App\SocialHq\Access\Roles;
 use App\Support\Mail\ApprovalEmailPost;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -72,7 +74,7 @@ test('the workspace invite renders in the requested locale and names the workspa
         ...membershipPivot('approval'),
     ]);
 
-    $mailable = (new WorkspaceInvite($invite))->locale(Locale::PortugueseBrazil->value);
+    $mailable = (new WorkspaceInvite($invite, (string) $invite->token))->locale(Locale::PortugueseBrazil->value);
 
     $mailable->assertHasSubject(__('mail.workspace_invite.subject', ['workspace' => 'Launch Team'], 'pt-BR'));
     $mailable->assertSeeInHtml(__('mail.workspace_invite.heading', [], 'pt-BR'));
@@ -82,19 +84,29 @@ test('the workspace invite renders in the requested locale and names the workspa
     $mailable->assertSeeInHtml(__('mail.workspace_invite.roles.needs_approval', [], 'pt-BR'));
 });
 
+test('the workspace invite names the role it joins with', function () {
+    $workspace = Workspace::factory()->create(['name' => 'Launch Team']);
+    $role = Role::factory()->create(['account_id' => $workspace->account_id, 'name' => 'Video <producer>']);
+    $invite = Invite::factory()->create(['account_id' => $workspace->account_id, 'workspaces' => [$workspace->id], ...Roles::membershipColumns($role)]);
+
+    (new WorkspaceInvite($invite, (string) $invite->token))
+        ->assertSeeInHtml(__('mail.workspace_invite.role', ['role' => e('Video <producer>')]), false)
+        ->assertDontSeeInHtml(__('mail.workspace_invite.roles.needs_approval'));
+});
+
 test('the workspace invite falls back to the plain intro when the inviter is gone', function () {
     $workspace = Workspace::factory()->create(['name' => 'Launch Team']);
     $invite = Invite::factory()->create(['account_id' => $workspace->account_id, 'workspaces' => [$workspace->id]]);
     $invite->forceFill(['invited_by' => null])->saveQuietly();
 
-    (new WorkspaceInvite($invite->fresh()))
+    (new WorkspaceInvite($invite->fresh(), (string) $invite->token))
         ->assertSeeInHtml(__('mail.workspace_invite.intro', ['workspace' => 'Launch Team']), false);
 });
 
 test('the workspace invite names the invited access', function (string $access, string $label) {
     $invite = Invite::factory()->create(membershipPivot($access));
 
-    $mailable = new WorkspaceInvite($invite);
+    $mailable = new WorkspaceInvite($invite, (string) $invite->token);
     $strong = fn (string $key): string => '<strong>'.e(__("mail.workspace_invite.roles.{$key}")).'</strong>';
 
     $mailable->assertSeeInHtml($strong($label), false);
@@ -409,7 +421,7 @@ test('the email layout carries the recipient locale and direction', function (Lo
         ...membershipPivot('approval'),
     ]);
 
-    $mailable = (new WorkspaceInvite($invite))->locale($locale->value);
+    $mailable = (new WorkspaceInvite($invite, (string) $invite->token))->locale($locale->value);
 
     $mailable->assertSeeInHtml("<html lang=\"{$locale->value}\" dir=\"{$direction}\"", false);
 })->with([

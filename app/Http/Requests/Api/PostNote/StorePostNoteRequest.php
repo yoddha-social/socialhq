@@ -9,12 +9,16 @@ use Illuminate\Support\Facades\Gate;
 
 class StorePostNoteRequest extends FormRequest
 {
+    /**
+     * Social HQ (roles audit R-3): whoever sees the post and whose role has
+     * "Comment" writes a note, as in the app and the assistant.
+     */
     public function authorize(): bool
     {
         $gate = Gate::forUser($this->user());
 
         $gate->authorize('view', $this->route('post'));
-        $gate->authorize('createPost', $this->route('post')->workspace);
+        $gate->authorize('comment', $this->route('post')->workspace);
 
         return true;
     }

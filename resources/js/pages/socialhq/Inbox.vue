@@ -7,6 +7,7 @@ import {
     IconInbox,
     IconMessageReport,
     IconPalette,
+    IconPencil,
     IconSend,
     IconTextCaption,
 } from '@tabler/icons-vue';
@@ -73,6 +74,8 @@ const props = defineProps<{
         event_flags: EventFlagRow[];
         copy_changes: ItemRow[];
         creative_changes: BriefRow[];
+        assigned_copy: ItemRow[];
+        assigned_briefs: BriefRow[];
     };
 }>();
 
@@ -189,6 +192,16 @@ const sections = computed<Section[]>(() =>
             key: 'creative_changes',
             icon: IconMessageReport,
             rows: briefRows(props.sections.creative_changes),
+        },
+        {
+            key: 'assigned_copy',
+            icon: IconPencil,
+            rows: itemRows(props.sections.assigned_copy),
+        },
+        {
+            key: 'assigned_briefs',
+            icon: IconPalette,
+            rows: briefRows(props.sections.assigned_briefs),
         },
     ].filter((section) => section.rows.length > 0),
 );

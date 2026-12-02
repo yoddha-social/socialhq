@@ -7,7 +7,6 @@ namespace App\SocialHq\Http\Middleware;
 use App\Models\User;
 use App\SocialHq\Ai\Company\CompanyAiAccess;
 use App\SocialHq\AiGraphics\AiGraphics;
-use App\SocialHq\Approval\ApprovalRules;
 use App\SocialHq\Companies\CompanyRequests;
 use App\SocialHq\Companies\CompanySignup;
 use App\SocialHq\Companies\PlatformAdmins;
@@ -37,7 +36,6 @@ class ShareSocialHqProps
     public function handle(Request $request, Closure $next): Response
     {
         Inertia::share('socialhq', [
-            'approvals' => fn (): array => ['membersAlwaysReviewed' => ApprovalRules::membersAlwaysReviewed()],
             // Whether "Publish now" asks first (components/socialhq/publishNow.ts).
             'publishNow' => fn (): array => ['confirm' => (bool) config('socialhq.publish_now.confirm', true)],
             // Whether the calendar's post list starts open (pages/posts/Calendar.vue).

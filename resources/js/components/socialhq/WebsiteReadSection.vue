@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm, usePoll } from '@inertiajs/vue3';
+import { useForm, usePage, usePoll } from '@inertiajs/vue3';
 import { IconChevronDown, IconWorld } from '@tabler/icons-vue';
 import { computed, ref, watch } from 'vue';
 
@@ -7,6 +7,7 @@ import {
     isRunningCrawl,
     type WebsiteProp,
 } from '@/components/socialhq/brandSources';
+import { whoChangesRoles } from '@/components/socialhq/roles/roles';
 import WebsiteKeywordSuggestions from '@/components/socialhq/WebsiteKeywordSuggestions.vue';
 import WebsiteSuggestionItem from '@/components/socialhq/WebsiteSuggestionItem.vue';
 import { Button } from '@/components/ui/button';
@@ -34,6 +35,11 @@ const props = defineProps<{
 }>();
 
 const crawl = computed(() => props.website.crawl);
+// Who changes roles, named when the role can't use AI (roles audit UX-23).
+const page = usePage();
+const refusalWho = computed(() =>
+    whoChangesRoles(page.props.auth.account?.owner?.name ?? null),
+);
 const isRunning = computed(() => isRunningCrawl(crawl.value?.status));
 const suggestions = computed(() => crawl.value?.suggestions ?? []);
 const openSuggestions = computed(() =>
@@ -104,6 +110,15 @@ const read = (): void => {
             data-testid="socialhq-website-ai-off"
         >
             {{ $t('socialhq_knowledge.website.ai_off') }}
+        </p>
+        <p
+            v-else-if="website.canUseAi === false"
+            class="text-sm text-muted-foreground"
+            data-testid="socialhq-website-no-ai-role"
+        >
+            {{
+                $t('socialhq_knowledge.website.no_ai_role', { who: refusalWho })
+            }}
         </p>
         <form v-else class="flex flex-col gap-2" @submit.prevent="read">
             <Label for="socialhq-website-url">

@@ -10,9 +10,11 @@ use App\Models\Media;
 use App\SocialHq\Plan\CreatePostFromItem;
 use App\SocialHq\Plan\ItemPosts;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * "Create post": prepares the composer draft of an approved item (copy,
@@ -23,9 +25,19 @@ use Illuminate\Http\Request;
  */
 class ItemPostController extends Controller
 {
+    /**
+     * Copy rights on the item and "Write posts", as the "Create post" button
+     * asks (PlanAccess::itemAbilities, roles audit BE-6): the step copies the
+     * item's files into the media library, so it never runs for someone who
+     * can't save the post.
+     */
     public function store(Request $request, int $item): JsonResponse
     {
-        $draft = CreatePostFromItem::execute(PlanAccess::item($request, $item), $request->user());
+        $found = PlanAccess::item($request, $item, PlanWork::Copy);
+
+        abort_unless(PlanAccess::itemAbilities($request->user(), $found)['canCreatePost'], Response::HTTP_FORBIDDEN, __('socialhq_production.post.errors.cannot_write_posts'));
+
+        $draft = CreatePostFromItem::execute($found, $request->user());
 
         return response()->json([
             'content' => $draft['content'],
@@ -40,7 +52,7 @@ class ItemPostController extends Controller
 
     public function waiveCreative(Request $request, int $item): RedirectResponse
     {
-        CreatePostFromItem::waiveCreative(PlanAccess::item($request, $item, approve: true), $request->user());
+        CreatePostFromItem::waiveCreative(PlanAccess::item($request, $item, PlanWork::Approve), $request->user());
 
         return back();
     }
@@ -53,7 +65,7 @@ class ItemPostController extends Controller
      */
     public function follow(Request $request, int $item): RedirectResponse
     {
-        $found = PlanAccess::item($request, $item);
+        $found = PlanAccess::item($request, $item, PlanWork::Manage);
         $result = ItemPosts::followItem($found, $request->user());
         $day = $found->scheduled_on->copy()->locale(app()->getLocale())->isoFormat('ddd D MMM');
 
@@ -74,7 +86,7 @@ class ItemPostController extends Controller
 
     public function requireCreative(Request $request, int $item): RedirectResponse
     {
-        CreatePostFromItem::waiveCreative(PlanAccess::item($request, $item, approve: true), $request->user(), waive: false);
+        CreatePostFromItem::waiveCreative(PlanAccess::item($request, $item, PlanWork::Approve), $request->user(), waive: false);
 
         return back();
     }

@@ -13,7 +13,7 @@ class RejectPostRequest extends FormRequest
 {
     public function authorize(): Response
     {
-        return Gate::inspect('approve', $this->route('post'));
+        return Gate::inspect('reject', $this->route('post'));
     }
 
     /**

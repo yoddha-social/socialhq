@@ -2,20 +2,31 @@
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import RoleLine from '@/components/socialhq/roles/RoleLine.vue';
 import { Button } from '@/components/ui/button';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { login, register } from '@/routes';
 import { home } from '@/routes/app';
 import { accept, decline } from '@/routes/app/invites';
-import { type SharedData } from '@/types';
+import { type SharedData, type WorkspaceRoleSummary } from '@/types';
 import { type MemberAccess } from '@/types/members';
 
 const props = defineProps<{
     expired: boolean;
+    /**
+     * Social HQ (roles audit R-1): what the link opens. `expired` is past its
+     * 14 days, `gone` its workspace was deleted, `unknown` opens nothing.
+     */
+    state?: 'open' | 'expired' | 'gone' | 'unknown';
+    inviter?: string | null;
+    workspaceName?: string;
     invite: {
-        id: string;
+        /** The link's secret, already in the address; never the invite's id. */
+        token: string;
         email: string;
         access: MemberAccess;
+        /** Social HQ: the role the invite joins with (null before roles). */
+        role?: WorkspaceRoleSummary | null;
         workspace: {
             id: string;
             name: string;
@@ -25,6 +36,10 @@ const props = defineProps<{
 }>();
 
 const page = usePage<SharedData>();
+
+/** How long an invite link works (App\Models\Invite::LIFETIME_DAYS). */
+const INVITE_DAYS = 14;
+
 const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
 // The role is admin or member; whether a member's posts need approval is its own row.
 const roleKey = computed(() =>
@@ -37,20 +52,59 @@ const publishingKey = computed(() =>
         ? 'settings.members.access.needs_approval'
         : 'settings.members.access.publishes_directly',
 );
+
+// Keys, resolved with $t in the template (.ai/rules/js.md).
+const closedTitleKey = computed((): string => {
+    if (props.state === 'expired') {
+        return 'socialhq_members.invites.link.expired_title';
+    }
+
+    if (props.state === 'unknown') {
+        return 'socialhq_members.invites.link.unknown_title';
+    }
+
+    return 'auth.accept_invite.expired_title';
+});
+
+const closedDescription = computed(
+    (): { key: string; replace: Record<string, string> } => {
+        if (props.state === 'expired') {
+            const replace = {
+                workspace: props.workspaceName ?? '',
+                days: String(INVITE_DAYS),
+            };
+
+            return props.inviter
+                ? {
+                      key: 'socialhq_members.invites.link.expired_description',
+                      replace: { ...replace, name: props.inviter },
+                  }
+                : {
+                      key: 'socialhq_members.invites.link.expired_description_anonymous',
+                      replace,
+                  };
+        }
+
+        if (props.state === 'unknown') {
+            return {
+                key: 'socialhq_members.invites.link.unknown_description',
+                replace: {},
+            };
+        }
+
+        return { key: 'auth.accept_invite.expired_description', replace: {} };
+    },
+);
 </script>
 
 <template>
     <Head :title="$t('auth.accept_invite.page_title')" />
 
     <AuthLayout
-        :title="
-            expired
-                ? $t('auth.accept_invite.expired_title')
-                : $t('auth.accept_invite.title')
-        "
+        :title="expired ? $t(closedTitleKey) : $t('auth.accept_invite.title')"
         :description="
             expired
-                ? $t('auth.accept_invite.expired_description')
+                ? $t(closedDescription.key, closedDescription.replace)
                 : $t('auth.accept_invite.description', {
                       workspace: invite?.workspace.name ?? '',
                   })
@@ -73,12 +127,26 @@ const publishingKey = computed(() =>
                         <dt class="shrink-0 text-muted-foreground">
                             {{ $t('auth.accept_invite.your_role') }}
                         </dt>
-                        <dd class="min-w-0 truncate font-medium">
-                            {{ $t(roleKey) }}
+                        <dd
+                            class="min-w-0 truncate font-medium"
+                            data-testid="accept-invite-role"
+                        >
+                            {{ invite.role ? invite.role.name : $t(roleKey) }}
                         </dd>
                     </div>
+                    <!-- Social HQ: what the role does (roles audit UX-19). -->
+                    <p
+                        v-if="invite.role?.permissions"
+                        class="-mt-1 text-[13px] text-muted-foreground"
+                    >
+                        <RoleLine
+                            :description="invite.role.description"
+                            :permissions="invite.role.permissions"
+                            data-testid="accept-invite-role-line"
+                        />
+                    </p>
                     <div
-                        v-if="!invite.access.is_admin"
+                        v-if="!invite.role && !invite.access.is_admin"
                         class="flex justify-between gap-3"
                     >
                         <dt class="shrink-0 text-muted-foreground">
@@ -108,12 +176,12 @@ const publishingKey = computed(() =>
                         {{ $t('settings.members.flash.other_account') }}
                     </p>
                     <Button v-else as-child class="w-full">
-                        <Link :href="accept.url(invite.id)" method="post">
+                        <Link :href="accept.url(invite.token)" method="post">
                             {{ $t('auth.accept_invite.accept') }}
                         </Link>
                     </Button>
                     <Button as-child variant="outline" class="w-full bg-card">
-                        <Link :href="decline.url(invite.id)" method="post">
+                        <Link :href="decline.url(invite.token)" method="post">
                             {{ $t('auth.accept_invite.decline') }}
                         </Link>
                     </Button>
@@ -128,7 +196,7 @@ const publishingKey = computed(() =>
                             :href="
                                 login({
                                     query: {
-                                        invite: invite.id,
+                                        invite: invite.token,
                                         email: invite.email,
                                     },
                                 })
@@ -142,7 +210,7 @@ const publishingKey = computed(() =>
                             :href="
                                 register({
                                     query: {
-                                        invite: invite.id,
+                                        invite: invite.token,
                                         email: invite.email,
                                     },
                                 })

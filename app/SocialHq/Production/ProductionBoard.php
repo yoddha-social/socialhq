@@ -7,10 +7,13 @@ namespace App\SocialHq\Production;
 use App\Enums\Media\Type as MediaType;
 use App\Models\User;
 use App\Models\Workspace;
+use App\SocialHq\Access\Permission;
 use App\SocialHq\Plan\ItemPage;
 use App\SocialHq\Plan\ItemStatus;
 use App\SocialHq\Plan\PlanAccess;
 use App\SocialHq\Plan\PlanMonth;
+use App\SocialHq\Plan\PlanOptions;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Plan\ReviewKind;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +39,10 @@ final class ProductionBoard
      * item's brief stays off the board until the item is restored: nobody
      * should keep designing for a post the plan no longer has.
      *
+     * A card whose assignee left the brand or whose role no longer works on
+     * creatives says so (`assignee_stranded`, roles audit RM-13): nobody but
+     * a plan manager can move that work now.
+     *
      * @param  array{mine?: bool, kind?: ?string, month?: ?string}  $filters
      * @return list<array<string, mixed>>
      */
@@ -43,6 +50,7 @@ final class ProductionBoard
     {
         $month = PlanMonth::tryParse($filters['month'] ?? null);
         $current = PlanMonth::current($user)->toDateString();
+        $designers = PlanOptions::holding($workspace, Permission::PlanCreative)->pluck('id')->all();
 
         return Brief::query()
             ->where('workspace_id', $workspace->id)
@@ -61,7 +69,7 @@ final class ProductionBoard
             ->orderBy('position')
             ->orderBy('id')
             ->get()
-            ->map(fn (Brief $brief): array => self::card($brief))
+            ->map(fn (Brief $brief): array => self::card($brief, $designers))
             ->values()
             ->all();
     }
@@ -92,8 +100,8 @@ final class ProductionBoard
      */
     public static function approverNames(Workspace $workspace): array
     {
-        return BriefTeam::members($workspace)
-            ->filter(fn (User $member): bool => PlanAccess::canApprove($member, $workspace))
+        // One read of the company's roles for the whole team (roles audit R-28), not one per person.
+        return PlanOptions::holding($workspace, Permission::PlanApprove)
             ->map(fn (User $member): string => (string) $member->name)
             ->values()
             ->all();
@@ -116,6 +124,8 @@ final class ProductionBoard
 
             if ($from !== $stage) {
                 self::assertMayMove($locked, $user, $from, $stage);
+            } else {
+                self::assertMayReorder($locked, $user);
             }
 
             if ($from !== $stage && in_array($stage, self::DECIDED, true)) {
@@ -147,6 +157,16 @@ final class ProductionBoard
 
             $order = $order->merge($column->diff($order))->values();
 
+            // Only someone who manages the plan orders the whole column; anyone else places the card
+            // they moved, after the card the client put before it, and every other card keeps its
+            // place (roles security check 2026-12-01: a Designer's list reordered others' cards).
+            if (! PlanAccess::canManage($user, $locked->workspace)) {
+                $others = $column->reject(fn (int $id): bool => $id === $locked->id)->values();
+                $before = $order->takeUntil(fn (int $id): bool => $id === $locked->id)->last();
+                $at = $before === null ? 0 : $others->search($before) + 1;
+                $order = $others->slice(0, $at)->values()->push($locked->id)->merge($others->slice($at)->values())->values();
+            }
+
             Brief::reorder($order->all());
         });
     }
@@ -162,6 +182,11 @@ final class ProductionBoard
     {
         $approversOnly = in_array($from, self::DECIDED, true) || in_array($to, self::DECIDED, true) || $from === BriefStage::InReview;
 
+        // Every other move is creative work on this brief: its assignee's, or a plan manager's.
+        if (! $approversOnly && ! PlanAccess::mayWorkOnCreativeOf($user, $brief->loadMissing('item')->item)) {
+            throw new HttpException(Response::HTTP_FORBIDDEN, PlanAccess::refusalOn($user, $brief->item, PlanWork::Creative));
+        }
+
         if ($approversOnly && ! PlanAccess::canApprove($user, $brief->workspace)) {
             throw new HttpException(Response::HTTP_FORBIDDEN, __('socialhq_production.board.errors.approvers_only', [
                 'names' => implode(', ', self::approverNames($brief->workspace)),
@@ -174,9 +199,22 @@ final class ProductionBoard
     }
 
     /**
+     * Reordering a column is creative work on the card moved, as the board
+     * itself allows it: the brief's assignee, or a plan manager (roles audit
+     * BE-7). Any other column's order, Approved included, stays as it is.
+     */
+    private static function assertMayReorder(Brief $brief, User $user): void
+    {
+        if (! PlanAccess::mayWorkOnCreativeOf($user, $brief->loadMissing('item')->item)) {
+            throw new HttpException(Response::HTTP_FORBIDDEN, PlanAccess::refusalOn($user, $brief->item, PlanWork::Creative));
+        }
+    }
+
+    /**
+     * @param  list<string>  $designers  who may work on creatives in the brief's workspace
      * @return array<string, mixed>
      */
-    private static function card(Brief $brief): array
+    private static function card(Brief $brief, array $designers): array
     {
         $item = $brief->item;
         $round = (int) $brief->files->max('round');
@@ -198,6 +236,7 @@ final class ProductionBoard
             'scheduled_on' => $item->scheduled_on->toDateString(),
             'due_on' => $brief->due_on?->toDateString(),
             'assignee' => ItemPage::person($brief->assignee),
+            'assignee_stranded' => $brief->assignee_id !== null && ! in_array($brief->assignee_id, $designers, true),
             'thumbnail_url' => $thumbnail === null ? null : route('socialhq.plan.items.brief.files.show', ['item' => $item->id, 'file' => $thumbnail->id]),
             'rounds' => $round,
         ];

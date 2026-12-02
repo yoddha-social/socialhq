@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
+import { useWorkspaceAbilities } from '@/composables/useWorkspaceAbilities';
 import { index as feedsIndex } from '@/routes/app/create/feeds';
 import { index as ideasIndex } from '@/routes/app/create/ideas';
 import { index as templatesIndex } from '@/routes/app/create/templates';
@@ -10,16 +12,23 @@ defineProps<{
     active: CreateTab;
 }>();
 
-const tabs: { key: CreateTab; href: () => string }[] = [
+// Social HQ (roles audit BE-11): every member reads the ideas; templates and feeds are "Write posts".
+const { canCreatePost } = useWorkspaceAbilities();
+
+const tabs = computed<{ key: CreateTab; href: () => string }[]>(() => [
     { key: 'ideas', href: () => ideasIndex.url() },
-    { key: 'templates', href: () => templatesIndex.url() },
-    { key: 'feeds', href: () => feedsIndex.url() },
-];
+    ...(canCreatePost.value
+        ? [
+              { key: 'templates' as const, href: () => templatesIndex.url() },
+              { key: 'feeds' as const, href: () => feedsIndex.url() },
+          ]
+        : []),
+]);
 </script>
 
 <template>
     <div
-        class="flex min-w-0 shrink-0 items-center justify-between gap-x-4 mx-4 md:mx-8 shadow-[inset_0_-1px_0_var(--color-border-strong)]"
+        class="mx-4 flex min-w-0 shrink-0 items-center justify-between gap-x-4 shadow-[inset_0_-1px_0_var(--color-border-strong)] md:mx-8"
     >
         <nav
             class="flex min-w-0 gap-4 overflow-x-auto"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { IconArrowLeft } from '@tabler/icons-vue';
 import { computed } from 'vue';
 
@@ -9,11 +9,16 @@ import { home } from '@/routes/app';
 
 /**
  * 403, 404, 500 and 503 in the app's style (App\SocialHq\Errors\ErrorPages).
- * It reads no shared props: an unmatched URL renders it without them.
+ * An unmatched URL renders it without shared props, so it reads them only
+ * where they may be missing: the 403 names the account owner when it knows
+ * them (roles audit UX-1, UX-23).
  */
 const props = defineProps<{
     status: 403 | 404 | 500 | 503;
 }>();
+
+const page = usePage();
+const ownerName = computed(() => page.props.auth?.account?.owner?.name ?? null);
 
 const key = computed(() =>
     [403, 404, 500, 503].includes(props.status) ? props.status : 500,
@@ -39,8 +44,18 @@ const key = computed(() =>
                 >
                     {{ $t(`socialhq.errors.${key}.title`) }}
                 </h1>
-                <p class="text-sm text-balance text-muted-foreground">
-                    {{ $t(`socialhq.errors.${key}.description`) }}
+                <p
+                    class="text-sm text-balance text-muted-foreground"
+                    data-testid="socialhq-error-description"
+                >
+                    <template v-if="key === 403 && ownerName">{{
+                        $t('socialhq.errors.403.description_named', {
+                            owner: ownerName,
+                        })
+                    }}</template>
+                    <template v-else>{{
+                        $t(`socialhq.errors.${key}.description`)
+                    }}</template>
                 </p>
             </div>
             <Button as-child data-testid="socialhq-error-back">

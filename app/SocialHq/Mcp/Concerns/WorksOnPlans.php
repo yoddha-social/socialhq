@@ -13,6 +13,7 @@ use App\SocialHq\Plan\PlanAccess;
 use App\SocialHq\Plan\PlanItem;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\PlanPage;
+use App\SocialHq\Plan\PlanWork;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Laravel\Mcp\Request;
@@ -28,9 +29,10 @@ trait WorksOnPlans
     use AuthorizesMcpTool;
 
     /**
-     * The token's workspace when the caller may work on its plans, else a tool error.
+     * The token's workspace when the caller may do this planning work in it
+     * (reading, by default: every member), else a tool error.
      */
-    protected function planWorkspace(Request $request): Workspace|Response|ResponseFactory
+    protected function planWorkspace(Request $request, PlanWork $work = PlanWork::View): Workspace|Response|ResponseFactory
     {
         $workspace = $this->currentWorkspace($request);
 
@@ -38,9 +40,23 @@ trait WorksOnPlans
             return $workspace;
         }
 
-        return PlanAccess::canWork($request->user(), $workspace)
-            ? $workspace
-            : Response::error((new AuthorizationException)->getMessage());
+        if (PlanAccess::allows($request->user(), $workspace, $work)) {
+            return $workspace;
+        }
+
+        // Someone outside the workspace hears what any tool says; a member, what their role lacks.
+        return Response::error($work === PlanWork::View || ! PlanAccess::canView($request->user(), $workspace)
+            ? (new AuthorizationException)->getMessage()
+            : PlanAccess::refusal($work, $workspace));
+    }
+
+    /**
+     * A tool error when the caller may not do this work on the item (copy:
+     * on the items they own, or any item with "Manage the plan"), else null.
+     */
+    protected function refusalOn(Request $request, PlanItem $item, PlanWork $work): Response|ResponseFactory|null
+    {
+        return PlanAccess::allowsOn($request->user(), $item, $work) ? null : Response::error(PlanAccess::refusalOn($request->user(), $item, $work));
     }
 
     /**

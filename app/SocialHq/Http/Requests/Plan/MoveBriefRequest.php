@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\SocialHq\Http\Requests\Plan;
 
+use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use App\SocialHq\Production\BriefStage;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,6 +20,22 @@ use Illuminate\Validation\Rule;
  */
 class MoveBriefRequest extends FormRequest
 {
+    /**
+     * Moving cards is creative work or a review decision; which cards the
+     * person may move is ProductionBoard's per-brief check.
+     */
+    public function authorize(): bool
+    {
+        $user = $this->user();
+        $workspace = $user?->currentWorkspace;
+
+        if ($workspace !== null && ! PlanAccess::canWorkOnCreatives($user, $workspace) && ! PlanAccess::canApprove($user, $workspace)) {
+            throw new AuthorizationException(PlanAccess::refusal(PlanWork::Creative, $workspace));
+        }
+
+        return true;
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */

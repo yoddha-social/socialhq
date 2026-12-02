@@ -10,7 +10,7 @@ return [
         'description' => 'Brochures, price lists and decks. When the AI writes about something they cover, it reads the matching parts.',
         'upload' => 'Upload document',
         'empty' => 'No documents yet. Upload a brochure or a price list, and the AI uses its facts when a post is about them.',
-        'empty_member' => 'No documents yet. A workspace admin can upload brochures and price lists here.',
+        'empty_member' => 'No documents yet. Someone who edits brand knowledge can upload brochures and price lists here.',
         'limit_reached' => 'You\'ve uploaded :count documents, the most a brand can have. To upload another, delete one you no longer need.',
         'types' => [
             'pdf' => 'PDF',
@@ -188,6 +188,7 @@ return [
         'start' => 'Read website',
         'read_again' => 'Read again',
         'ai_off' => 'You can\'t read your website yet: no AI is set up for your company. To use it, the account owner needs to add an AI provider in Settings › AI.',
+        'no_ai_role' => 'Reading your website uses AI, which your role can\'t use. :who',
         'status' => [
             'queued' => 'Waiting to start…',
             'reading' => 'Reading your website…',
@@ -203,7 +204,7 @@ return [
             'no_text' => 'We read your website but found no text to work from. Add your brand\'s details by hand.',
             'ai_unavailable' => 'The AI isn\'t available right now. Try again later, or ask the account owner to check Settings › AI.',
             'ai_failed' => 'The AI couldn\'t draft suggestions this time. Try again.',
-            'no_access' => 'Only workspace admins can read your website into brand knowledge.',
+            'no_access' => 'Only people whose role edits brand knowledge and uses AI can read your website into it.',
         ],
         'review' => [
             'title' => 'Suggestions from your website',

@@ -155,7 +155,7 @@ return [
         'role' => '<strong>:role</strong> として招待されました。',
         'roles' => ['admin' => '管理者', 'member' => 'メンバー', 'needs_approval' => 'メンバー（投稿は承認が必要）'],
         'button' => '招待を承認',
-        'expiry' => 'この招待は 7 日間有効です。',
+        'expiry' => 'この招待は 14 日間有効です。',
     ],
 
     'socialhq_access_requested' => [
@@ -165,15 +165,15 @@ return [
         'heading' => 'Someone is waiting for access',
         'body' => ':name (:email) signed up with a company email. Let them into a workspace, or decline.',
         'button' => 'Review the request',
-        'note' => 'Only the account owner and workspace admins get this email.',
+        'note' => 'Only the account owner and the people who manage members get this email.',
     ],
 
     'socialhq_access_approved' => [
         'subject' => "You're in: :app is ready",
         'title' => 'Access approved',
-        'preview' => 'An admin let you into :app.',
+        'preview' => 'You’ve been let into :app.',
         'heading' => "You're in",
-        'body' => 'An admin added you to: :workspaces.',
+        'body' => 'You were added to: :workspaces.',
         'button' => 'Open :app',
     ],
 

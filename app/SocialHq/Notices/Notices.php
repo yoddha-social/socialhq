@@ -216,6 +216,32 @@ class Notices
     }
 
     /**
+     * Someone's access to a workspace changed: their role there, or they were
+     * added or removed (App\SocialHq\Members\AccessNotices). Always shown: no
+     * switch turns it off. It lands in $listedIn, the workspace whose bell
+     * they see now, and names the workspace it is about.
+     *
+     * @param  array{workspace: string, role?: string|null, actor?: string|null}  $data
+     */
+    public static function accessChanged(User $user, NoticeKind $kind, string $listedIn, array $data): void
+    {
+        self::record($user, $kind, $listedIn, $data);
+    }
+
+    /**
+     * An automation (a repurpose, a repeating post) paused because its
+     * creator left or their role lost what it needs (AutomationAccess). Told
+     * to everyone who manages members, always: nobody chose the rules it
+     * would otherwise run on, so no switch turns it off.
+     *
+     * @param  array{automation: string, reason: string, creator: string, repurpose_id?: string}  $data
+     */
+    public static function automationPaused(User $manager, Workspace $workspace, array $data, ?Post $post = null): void
+    {
+        rescue(fn () => self::record($manager, NoticeKind::AutomationPaused, $workspace->id, $data, $post?->id, $post?->social_account_id));
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     private static function record(User $user, NoticeKind $kind, string $workspaceId, array $data, ?string $postId = null, ?string $accountId = null): void

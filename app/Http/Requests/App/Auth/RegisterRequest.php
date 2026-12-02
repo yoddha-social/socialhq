@@ -80,12 +80,18 @@ class RegisterRequest extends FormRequest
         return ['company_name.required' => __('socialhq_companies.signup.name_required')];
     }
 
+    /**
+     * The open invite this sign-up comes through. Social HQ: found by the
+     * secret of the emailed link only (roles audit R-1), so an invite sign-up,
+     * whose email counts as confirmed, needs that email. An invite link opened
+     * before signing up (kept in the session) counts like a posted one, so the
+     * email must match it too.
+     */
     public function invite(): ?Invite
     {
-        // Social HQ: an invite link opened before signing up (kept in the session) counts like a posted invite, so the email must match it too.
         $posted = $this->string('invite')->toString();
 
-        return Invite::fromId($posted !== '' || ! $this->hasSession() ? $posted : (string) $this->session()->get('pending_invite_id'));
+        return Invite::findOpenByToken($posted !== '' || ! $this->hasSession() ? $posted : (string) $this->session()->get('pending_invite_token'));
     }
 
     public function withValidator(Validator $validator): void

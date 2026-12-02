@@ -155,7 +155,7 @@ return [
         'role' => '<strong>:role</strong> olarak davet edildin.',
         'roles' => ['admin' => 'Yönetici', 'member' => 'Üye', 'needs_approval' => 'Üye (gönderileri onay gerektirir)'],
         'button' => 'Daveti kabul et',
-        'expiry' => 'Bu davet 7 gün içinde sona erer.',
+        'expiry' => 'Bu davet 14 gün içinde sona erer.',
     ],
 
     'socialhq_access_requested' => [
@@ -165,15 +165,15 @@ return [
         'heading' => 'Someone is waiting for access',
         'body' => ':name (:email) signed up with a company email. Let them into a workspace, or decline.',
         'button' => 'Review the request',
-        'note' => 'Only the account owner and workspace admins get this email.',
+        'note' => 'Only the account owner and the people who manage members get this email.',
     ],
 
     'socialhq_access_approved' => [
         'subject' => "You're in: :app is ready",
         'title' => 'Access approved',
-        'preview' => 'An admin let you into :app.',
+        'preview' => 'You’ve been let into :app.',
         'heading' => "You're in",
-        'body' => 'An admin added you to: :workspaces.',
+        'body' => 'You were added to: :workspaces.',
         'button' => 'Open :app',
     ],
 

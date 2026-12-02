@@ -96,7 +96,7 @@ class BrandKnowledgeController extends Controller
             'pastCalendars' => fn () => OldCalendars::forPage($workspace),
             'audience' => fn () => AudiencePage::prop($workspace, $user),
             'look' => fn () => LookPage::prop($workspace),
-            'website' => fn () => WebsitePanel::prop($workspace),
+            'website' => fn () => WebsitePanel::prop($workspace, $user),
             // The SEO keyword catalogue with its tags, the brand's dates to tag them with, and their
             // check (deferred: it reads the whole brand knowledge and recent posts).
             'keywords' => fn () => [

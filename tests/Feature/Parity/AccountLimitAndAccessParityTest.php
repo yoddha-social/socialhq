@@ -57,9 +57,8 @@ test('each account lists its own text limit through api and mcp', function () {
 });
 
 test('the workspace says what the caller may do through mcp', function (string $access, array $expected) {
-    $member = User::factory()->create(['account_id' => $this->workspace->account_id]);
-    $this->workspace->members()->attach($member->id, membershipPivot($access));
-    $member->update(['current_workspace_id' => $this->workspace->id]);
+    // Social HQ: the member gets the role its flags held before roles (a role-less one is an Editor).
+    $member = workspaceMember($this->workspace, $access);
 
     expect(accountLimitMcpWorkspace($member->fresh())['me'])->toBe($expected);
 })->with([

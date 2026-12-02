@@ -19,7 +19,10 @@ class ApprovePost
 {
     /**
      * Schedules a pending post exactly as its author asked (queue position or
-     * time), or at the approver's `scheduled_at` / `publish_now` choice.
+     * time), or at the approver's `scheduled_at` / `publish_now` choice. The
+     * approval is the authorisation: an approver whose role can't publish
+     * directly still schedules it (Social HQ, roles audit R-8). Who may approve
+     * is PostPolicy::approve.
      *
      * @param  array{publish_now?: bool, scheduled_at?: string|null}  $choice
      * @return array{post: Post, action: PostAction|null}
@@ -46,7 +49,7 @@ class ApprovePost
 
             PostStatusRules::assertStoredPostPublishable($post);
 
-            return UpdatePost::execute($post->workspace, $post, $data, $approver);
+            return UpdatePost::execute($post->workspace, $post, $data, $approver, approving: true);
         });
     }
 }

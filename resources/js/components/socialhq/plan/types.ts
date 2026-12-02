@@ -130,18 +130,46 @@ export interface PlanOwner {
     id: string;
     name: string;
     photo_url: string | null;
+    /** Whether their role writes copy, so they may own an item (PlanOptions::owners()). */
+    can_own?: boolean;
 }
 
 /** PlanAccess::abilities(), as every plan page gets them. */
 export interface PlanAbilities {
+    canView: boolean;
+    /** Any planning work: managing, copy or creatives. */
     canWork: boolean;
+    /** "Manage the plan": items, the AI draft, goals, assigning; copy and creatives everywhere. */
+    canManage: boolean;
+    /** "Write copy" (on the items they own, or every item with canManage). */
+    canWriteCopy: boolean;
+    /** "Work on creatives" (on the briefs assigned to them, or every brief with canManage). */
+    canWorkOnCreatives: boolean;
     canApprove: boolean;
+    canComment: boolean;
     canManageBrand: boolean;
+    canManageSharedEvents: boolean;
 }
+
+/** PlanAccess::itemAbilities(): what the person may do on one item. */
+export interface PlanItemAbilities {
+    canEditCopy: boolean;
+    canEditCreative: boolean;
+    canCreatePost: boolean;
+    /** Approving the copy would be approving their own (OwnWork): the owner and Admins never. */
+    ownCopy?: boolean;
+    /** Approving the creative round would be approving their own files. */
+    ownCreative?: boolean;
+}
+
+/** The item page's abilities: the plan's and the item's own (ItemPage). */
+export type PlanItemPageAbilities = PlanAbilities & PlanItemAbilities;
 
 /** The month page adds whether "Generate with AI" shows (PlanPage). */
 export interface PlanMonthAbilities extends PlanAbilities {
     canGenerate: boolean;
+    /** Approving would be approving a plan they sent, or one nobody sent (OwnWork). */
+    ownPlan?: boolean;
 }
 
 /** Where the brand's audience is, as the plan page needs it. */

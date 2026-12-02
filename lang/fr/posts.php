@@ -1004,7 +1004,7 @@ return [
             'queue_setup' => [
                 'title' => 'Vous n\'avez pas encore configuré la file de cette chaîne',
                 'body' => 'Pour ajouter des posts à la file, définissez les horaires de publication de la chaîne. Chaque post de la file part au prochain créneau libre.',
-                'body_member' => 'Pour ajouter des posts à la file, un admin du workspace doit définir les horaires de publication de cette chaîne.',
+                'body_member' => 'Pour ajouter des posts à la file, une personne qui gère les chaînes doit définir les horaires de publication de cette chaîne.',
                 'not_now' => 'Plus tard',
                 'action' => 'Définir les horaires',
             ],

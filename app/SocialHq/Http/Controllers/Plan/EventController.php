@@ -25,6 +25,7 @@ use App\SocialHq\Plan\PlanAccess;
 use App\SocialHq\Plan\PlanItem;
 use App\SocialHq\Plan\PlanMonth;
 use App\SocialHq\Plan\PlanOptions;
+use App\SocialHq\Plan\PlanWork;
 use App\Support\Timezone;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -101,7 +102,7 @@ class EventController extends Controller
 
     public function store(StoreCalendarEventRequest $request): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $brandOnly = $request->boolean('brand_only');
         self::ensureMayChange($request, $workspace, shared: ! $brandOnly);
         $key = ImportOfficialEvents::keyFor($request->validated('name'));
@@ -130,7 +131,7 @@ class EventController extends Controller
 
     public function update(UpdateCalendarEventRequest $request, int $event): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $found = self::find($workspace, $event);
         $brandOnly = $request->boolean('brand_only');
         self::ensureMayChange($request, $workspace, shared: $found->workspace_id === null || ! $brandOnly);
@@ -161,7 +162,7 @@ class EventController extends Controller
 
     public function destroy(Request $request, int $event): RedirectResponse
     {
-        $workspace = PlanAccess::workspace($request, approve: true);
+        $workspace = PlanAccess::workspace($request, PlanWork::Approve);
         $found = self::find($workspace, $event);
         self::ensureMayChange($request, $workspace, shared: $found->workspace_id === null);
 

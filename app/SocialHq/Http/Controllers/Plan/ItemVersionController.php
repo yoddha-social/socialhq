@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\SocialHq\Http\Requests\Plan\StoreItemVersionRequest;
 use App\SocialHq\Plan\ItemCopy;
 use App\SocialHq\Plan\PlanAccess;
+use App\SocialHq\Plan\PlanWork;
 use Illuminate\Http\RedirectResponse;
 
 /**
@@ -17,7 +18,7 @@ class ItemVersionController extends Controller
 {
     public function store(StoreItemVersionRequest $request, int $item): RedirectResponse
     {
-        $planItem = PlanAccess::item($request, $item);
+        $planItem = PlanAccess::item($request, $item, PlanWork::Copy);
 
         $version = ItemCopy::saveVersion($planItem, $request->user(), $request->validated());
 

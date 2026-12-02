@@ -5,12 +5,13 @@ import { computed, inject, ref } from 'vue';
 import IdeaCardMenu from '@/components/create/ideas/IdeaCardMenu.vue';
 import LabelBadge from '@/components/labels/LabelBadge.vue';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useWorkspaceAbilities } from '@/composables/useWorkspaceAbilities';
 import { isImage, isVideo } from '@/lib/mediaType';
 import {
     ideaCardActionsKey,
     type IdeaCard,
-    type IdeaStage,
     type IdeaLabel,
+    type IdeaStage,
     type IdeasView,
 } from '@/types/idea';
 
@@ -25,6 +26,8 @@ const props = defineProps<{
 }>();
 
 const actions = inject(ideaCardActionsKey)!;
+// Social HQ (roles audit BE-11): the card's menu changes the idea, so only for people who write posts.
+const { canCreatePost } = useWorkspaceAbilities();
 
 const menuOpen = ref(false);
 
@@ -51,12 +54,14 @@ const onClick = (): void => {
 
 <template>
     <article
-        class="group/card relative flex w-full cursor-pointer flex-col gap-2 overflow-hidden border bg-card p-4 text-start dark:bg-accent transition-[border-color,opacity] duration-150"
+        class="group/card relative flex w-full cursor-pointer flex-col gap-2 overflow-hidden border bg-card p-4 text-start transition-[border-color,opacity] duration-150 dark:bg-accent"
         :class="[
             view === 'gallery' ? 'rounded-md' : 'rounded-lg',
             selected ? 'border-primary-strong' : 'border-border',
         ]"
-        :data-testid="preview ? 'idea-card-placeholder-preview' : `idea-card-${card.id}`"
+        :data-testid="
+            preview ? 'idea-card-placeholder-preview' : `idea-card-${card.id}`
+        "
         :data-idea-id="preview ? undefined : card.id"
         :role="preview ? undefined : 'button'"
         :aria-pressed="selecting && !preview ? selected : undefined"
@@ -135,7 +140,7 @@ const onClick = (): void => {
         </div>
 
         <div
-            v-if="!preview"
+            v-if="!preview && canCreatePost"
             class="absolute top-2 right-2 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 focus-within:opacity-100"
             :class="{ 'opacity-100': menuOpen }"
             @click.stop

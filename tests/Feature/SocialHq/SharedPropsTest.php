@@ -12,7 +12,7 @@ test('every request shares the socialhq props, even after a server flushed the s
     $workspace->members()->attach($owner->id, membershipPivot('admin'));
     $owner->update(['current_workspace_id' => $workspace->id]);
 
-    $sharesEverything = fn ($page) => $page->has('socialhq.approvals')
+    $sharesEverything = fn ($page) => $page->has('socialhq.publishNow')
         ->has('socialhq.aiGraphics')
         ->has('socialhq.companyAi')
         ->has('socialhq.signup')

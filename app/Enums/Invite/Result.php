@@ -14,6 +14,8 @@ enum Result
     case Declined;
     // Social HQ: the user's own account holds something (AcceptInvite::holdsOtherAccount).
     case OtherAccount;
+    // Social HQ: the link is past its 14 days (roles audit R-1).
+    case Expired;
 
     public function flashBanner(): string
     {
@@ -24,6 +26,7 @@ enum Result
             self::Accepted => __('settings.members.flash.invite_accepted'),
             self::Declined => __('settings.members.flash.invite_declined'),
             self::OtherAccount => __('settings.members.flash.other_account'),
+            self::Expired => __('socialhq_members.invites.link.expired_flash'),
         };
     }
 
@@ -33,7 +36,7 @@ enum Result
     public function flashStyle(): string
     {
         return match ($this) {
-            self::WrongEmail, self::Gone, self::OtherAccount => 'danger',
+            self::WrongEmail, self::Gone, self::OtherAccount, self::Expired => 'danger',
             self::AlreadyAccepted, self::AlreadyMember, self::Declined => 'info',
             self::Accepted => 'success',
         };

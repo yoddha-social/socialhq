@@ -24,6 +24,7 @@ use App\Models\Workspace;
 use App\Services\Post\MediaAttacher;
 use App\Services\Repurpose\CaptionAdapter;
 use App\Services\Social\TokenRedactor;
+use App\SocialHq\Automations\AutomationAccess;
 use App\SocialHq\Companies\CompanyAccess;
 use App\Support\Media\MediaCopyBatch;
 use App\Support\PostApproval;
@@ -75,10 +76,16 @@ class ProcessRepurposeItem implements ShouldBeUnique, ShouldQueue
 
         $repurpose = $this->item->repurpose;
         $workspace = $repurpose->workspace;
-        $user = $repurpose->user ?? $workspace->owner;
+        $user = $repurpose->user;
 
         // Social HQ: a paused company's item stays pending; polling picks it up again once it is restored.
         if (CompanyAccess::isPaused($workspace)) {
+            return;
+        }
+
+        // Social HQ (roles audit R-20): a creator who left or can no longer manage repurposes
+        // pauses it, so no post goes out under rules nobody chose; the item stays pending.
+        if (AutomationAccess::pauseIfRefused($repurpose)) {
             return;
         }
 

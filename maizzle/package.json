@@ -12,8 +12,8 @@
   "overrides": {
     "qs": "^6.17.1",
     "js-beautify": {
-      "minimatch": "^11.0.8",
-      "glob": "^14.0.4"
+      "minimatch": "^11.0.10",
+      "glob": "^14.0.7"
     }
   }
 }

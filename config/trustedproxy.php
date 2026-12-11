@@ -14,7 +14,9 @@ return [
     | and https://www.cloudflare.com/ips-v6), so behind Cloudflare the client
     | IP is the one Cloudflare saw and cannot be faked. Behind another proxy,
     | set TRUSTED_PROXIES to its IPs or ranges (comma-separated), or "*" to
-    | trust any proxy, which also trusts an X-Forwarded-For a client sends.
+    | trust whatever connects to the app. "*" is safe only when every request
+    | comes through that proxy: a client that reaches the app directly is
+    | then the trusted hop and can fake its IP with X-Forwarded-For.
     |
     */
 
